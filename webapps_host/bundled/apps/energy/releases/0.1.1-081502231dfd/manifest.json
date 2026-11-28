@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1,
+  "id": "energy",
+  "name": "Hausenergie · 3D",
+  "version": "0.1.1-081502231dfd",
+  "entry": "index.html",
+  "apiVersion": 1
+}

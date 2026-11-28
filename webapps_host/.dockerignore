@@ -1,0 +1,12 @@
+node_modules
+build
+data
+ha-package
+client
+tests
+ha-app
+ha-repository
+.git
+.env
+.env.*
+*.log

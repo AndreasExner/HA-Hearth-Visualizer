@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "energy",
+  "name": "Hausenergie · 3D",
+  "batteryPositive": "unknown",
+  "gridPositive": "export",
+  "metrics": {
+    "pv": { "label": "PV · DC", "unit": "W", "entityIds": ["sensor.inverter_eingangsleistung"], "detail": "DC-Eingangsleistung der PV-Module; nicht mit AC-Hausverbrauch gleichsetzen." },
+    "inverter": { "label": "Wechselrichter · AC", "unit": "W", "entityIds": ["sensor.inverter_wirkleistung"], "detail": "Zusätzlich in HA verifizierte AC-Wirkleistung. Enthält bei diesem Hybridwechselrichter auch den Speicheranteil." },
+    "batterySoc": { "label": "Speicher", "unit": "%", "entityIds": ["sensor.battery_batterieladung"] },
+    "batteryPower": { "label": "Speicherleistung", "unit": "W", "entityIds": ["sensor.battery_lade_entladeleistung"], "detail": "Vorzeichen für Laden/Entladen muss bei der Installation bestätigt werden. Bis dahin keine Richtungspfeile." },
+    "grid": { "label": "Netz", "unit": "W", "entityIds": ["sensor.power_meter_wirkleistung"], "detail": "Positiv = Einspeisung, negativ = Netzbezug, laut Sensorliste." },
+    "heatPump": { "label": "Wärmepumpe", "unit": "W", "entityIds": ["sensor.shelly_warmepumpe_channel_a_power", "sensor.shelly_warmepumpe_channel_b_power", "sensor.shelly_warmepumpe_channel_c_power"], "detail": "Elektrische Leistung: Summe der drei gemessenen Phasen. Keine thermische Leistung." },
+    "wallboxCarport": { "label": "Wallbox · Carport", "unit": "W", "entityIds": ["sensor.goe_059257_nrg_11"], "detail": "Gemessene Gesamtleistung der go-e-Wallbox." },
+    "wallboxAnbau": { "label": "EV9 · Anbau", "unit": "W", "entityIds": ["sensor.ev9_ev_charging_power"], "staleAfterSeconds": 3600, "estimated": true, "detail": "Fahrzeug-Telemetrie via BlueLink, nicht AC-Wallboxmessung. Kann verzögert sein und Ladeverluste ausschließen; kW werden nach W umgerechnet." },
+    "dailyYield": { "label": "Wechselrichter-Tagesertrag", "unit": "kWh", "entityIds": ["sensor.inverter_tagesertrag"], "staleAfterSeconds": 86400, "detail": "Huawei-Wechselrichterertrag kann Speicherentladung enthalten; kein reiner PV-Tagesertrag." },
+    "peak": { "label": "AC-Tagesspitze", "unit": "W", "entityIds": ["sensor.inverter_tages_wirkleistungsspitze"], "staleAfterSeconds": 86400 }
+  }
+}

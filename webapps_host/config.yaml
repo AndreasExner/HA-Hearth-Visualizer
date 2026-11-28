@@ -1,0 +1,37 @@
+name: Hearth Visualizer
+version: "0.1.1"
+slug: webapps_host
+description: Lokale Browser-Webapps mit gemeinsamem lesenden HA-Datendienst
+url: https://github.com/AndreasExner/HA-Hearth-Visualizer
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+stage: experimental
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:home-lightning-bolt-outline
+panel_title: Webapps
+panel_admin: true
+ports:
+  8100/tcp: null
+ports_description:
+  8100/tcp: Optionaler LAN-Zugang für Hearth (Passwort erforderlich)
+map:
+  - type: app_config
+    read_only: false
+options:
+  viewer_password: ""
+  battery_positive: unknown
+  allowed_frame_origins:
+    - http://192.168.66.20:8099
+    - http://192.168.66.20:8123
+schema:
+  viewer_password: password
+  battery_positive: list(unknown|charge|discharge)
+  allowed_frame_origins:
+    - url
+watchdog: "http://[HOST]:8099/health"

@@ -1,0 +1,39 @@
+# HA Hearth Visualizer
+
+Home-Assistant-App-Repository für einen kleinen lokalen Web-/Datendienst und eine unabhängige **3D-Hausenergie-Anzeige**. Schematisches Haus mit PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkten. Die Oberfläche lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
+
+[![Repository zu Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAndreasExner%2FHA-Hearth-Visualizer)
+
+## Installation
+
+1. In Home Assistant: **Einstellungen → Apps → App installieren → ⋮ → Repositories**.
+2. `https://github.com/AndreasExner/HA-Hearth-Visualizer` hinzufügen.
+3. **Hearth Visualizer** installieren. Der Supervisor baut das Image auf dem Gerät; kein GitHub-Token/Registry-Login erforderlich. Unterstützt: amd64 und aarch64. GitHub und die Paketquellen müssen während der Installation erreichbar sein.
+4. Vor dem Start in der App-Konfiguration ein **eigenes Viewer-Passwort mit mindestens 16 Zeichen** setzen. Kein HA-Passwort verwenden; niemals in Repository, URL oder Chat eintragen.
+5. `allowed_frame_origins` auf die tatsächlichen Hearth-/HA-Adressen begrenzen. Für Hearth unter Netzwerk den optionalen **8100/tcp-Port auf 8100** setzen. Hearths vorhandenen Port 8099 nicht ändern.
+6. App starten und **Weboberfläche öffnen**. Für die Einbettung zuerst im selben iPad-Browser `http://<HA-IP>:8100/apps/energy/` öffnen und anmelden, anschließend diese URL in einer ausreichend großen Hearth-iframe-Karte verwenden.
+
+Die App erkennt einen iframe selbstständig. Zielgröße im Hearth-Inhaltsbereich: etwa **620 × 690 CSS-Pixel**. Alle wesentlichen Messwerte bleiben dort ohne interne Hauptseiten-Scrollleiste sichtbar. Details öffnen per Antippen. Zum direkten Testen: `apps/energy/?view=embedded`.
+
+HTTP ausschließlich im vertrauenswürdigen LAN verwenden; HTTPS wird empfohlen. Bei HTTPS-Hearth auch die App per HTTPS anbieten. Keine Internet-Portfreigaben oder deaktivierten Schutzmodus nötig. Der Supervisorzugang bleibt serverseitig; die Browser-API bietet **nur Anzeige**, keine HA-Aktionen. Die voreingestellten Sensoren/Adressen stammen aus der Installation des Repository-Eigentümers und sind bei anderen Häusern anzupassen.
+
+## Updates und Daten
+
+- Neue Version im App-Store: Repository neu laden, Sicherung erstellen, **Aktualisieren** wählen. Oberfläche danach neu laden und ggf. erneut anmelden.
+- Die neue App-Version bringt ihre eigene gebaute Oberfläche mit. Bei Updates werden mitgelieferte Frontends automatisch aktualisiert, solange kein eigenes Release für dieselbe App ausgewählt wurde. Sensorzuordnungen und zusätzliche eigene Frontends bleiben erhalten.
+- Konfiguration und Releases liegen persistent im App-Konfigurationsordner, im Container `/config`. Alte Assets bleiben für Rollback erhalten. Für separat aktivierte Frontends bleibt der unabhängige Aktualisierungsweg verfügbar.
+- Wechsel von einer früher **lokal kopierten App**: Repository-App ist eine andere HA-App mit eigenem Speicher. Erst sichern; Konfiguration/Releases bei Bedarf bewusst übertragen. Nicht die alte App deinstallieren, bevor die neue funktioniert. Nicht beide auf Host-Port 8100 starten.
+
+## Entwicklung
+
+Das vollständige Node-/TypeScript-Projekt befindet sich unter [webapps_host](webapps_host). Node.js ab Version 22. Abhängigkeiten mit `npm ci` installieren. `npm run build` erzeugt die versionierte Oberfläche, `npm test` prüft den Dienst, `npm run dev` startet eine eindeutig markierte lokale **Demo ohne HA-Verbindung**.
+
+Für ein App-Store-Update **beide Versionsnummern** in [webapps_host/config.yaml](webapps_host/config.yaml) und [webapps_host/package.json](webapps_host/package.json) erhöhen (Lockfile synchronisieren), bauen, testen und die neue Oberfläche unter [webapps_host/bundled](webapps_host/bundled) mit committen. GitHub Actions prüft Tests, reproduzierbare Frontend-Artefakte sowie Containerbuild und Startpfad für beide Architekturen. Der Supervisor baut bei Installation/Update aus diesem Repository; GitHub Actions veröffentlicht **keine Container in einer Registry**.
+
+Weitere Details, Messgrenzen und unabhängige Frontend-Updates: [App-Dokumentation](webapps_host/DOCS.md). Änderungen: [Changelog](webapps_host/CHANGELOG.md).
+
+## Abnahme / Lizenz
+
+Live-Betrieb auf HA OS, echte iPad-/Safari-Anmeldung, Ingress und Backup-Restore müssen nach Installation geprüft werden. Erfolgreiche lokale Tests sind kein Nachweis einer bereits installierten HA-App. Sensoren können fehlen/veraltet sein und werden nicht durch Demo-Werte ersetzt. EV9-Fahrzeugleistung und Resthaus sind Schätzungen; Speicherfluss bleibt bis zur Vorzeichenbestätigung ungerichtet.
+
+MIT-Lizenz, siehe [LICENSE](LICENSE). Abhängigkeiten behalten ihre eigenen Lizenzen; siehe [Drittanbieterhinweise](webapps_host/THIRD_PARTY_NOTICES.md).

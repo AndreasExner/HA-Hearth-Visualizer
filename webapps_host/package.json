@@ -1,0 +1,28 @@
+{
+  "name": "ha-webapps-host",
+  "version": "0.1.1",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "node server/index.mjs --demo",
+    "start": "node server/index.mjs",
+    "build": "tsc --noEmit && vite build && node tools/release.mjs",
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.mjs",
+    "release": "node tools/release.mjs",
+    "prepare:ha": "node tools/prepare-ha.mjs"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.183.0",
+    "three": "^0.183.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0"
+  }
+}
