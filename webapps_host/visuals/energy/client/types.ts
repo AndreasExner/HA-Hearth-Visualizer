@@ -7,6 +7,7 @@ export interface MetricSource {
   unit: string;
   status: string;
   reportedAt: string | null;
+  cachedReportedAt?: string | null;
   verifiedAt?: string | null;
   updatedAt?: string | null;
   freshnessBasis?: 'reported' | 'verified' | 'updated';
@@ -101,6 +102,7 @@ export function parseSnapshot(input: unknown): EnergySnapshot | null {
         unit: typeof source.unit === 'string' ? source.unit : '',
         status: source.value !== null && sourceValue === null ? 'invalid' : typeof source.status === 'string' ? source.status : 'unknown',
         reportedAt: typeof source.reportedAt === 'string' && Number.isFinite(Date.parse(source.reportedAt)) ? source.reportedAt : null,
+        cachedReportedAt: typeof source.cachedReportedAt === 'string' && Number.isFinite(Date.parse(source.cachedReportedAt)) ? source.cachedReportedAt : null,
         verifiedAt: typeof source.verifiedAt === 'string' && Number.isFinite(Date.parse(source.verifiedAt)) ? source.verifiedAt : null,
         updatedAt: typeof source.updatedAt === 'string' && Number.isFinite(Date.parse(source.updatedAt)) ? source.updatedAt : null,
         ...(source.freshnessBasis === 'reported' || source.freshnessBasis === 'verified' || source.freshnessBasis === 'updated' ? { freshnessBasis: source.freshnessBasis } : {}),

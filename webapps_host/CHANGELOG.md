@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.1.4
+
+- HA kann `last_reported` im JSON-Fragment unveränderter Zustände einfrieren: normaler Zustandsabruf alleine reichte zur Aktualitätskorrektur nicht aus.
+- Begrenzte read-only Metadaten-Subscription liest echte HA-Meldezeiten direkt aus State-Objekten, auch ohne Wertwechsel jede Minute.
+- Cachezeiten sind keine zertifizierten Meldungen; zeitlich unpassende Metadaten überschreiben keine neueren Werte.
+- Echte alte Meldungen bleiben veraltet; kein Erhöhen der Aktualitätsgrenze und keine fingierten Messzeitpunkte.
+- Regressionstests für frische Live-Meldung mit altem API-Cache, erneute Abfrage, falsche Zuordnung und ausgefallene Quellen.
+
 ## 0.1.3
 
 - Nach Updates weiterverwendete alte Release-Einstiegsseiten folgen beim Reload automatisch dem aktiven Visual, auch über Ingress.

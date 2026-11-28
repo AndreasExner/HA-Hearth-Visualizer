@@ -360,6 +360,7 @@ function renderDetail(key: MetricKey): void {
       ['In HA gemeldet', sourceMetric.reportedAt],
       ['HA-Zustand geprüft', sourceMetric.verifiedAt],
       ['Wert/Attribute geändert', sourceMetric.updatedAt],
+      ['Meldezeit im API-Cache (nicht für Aktualität verwendet)', sourceMetric.cachedReportedAt],
     ]) {
       if (!timestamp) continue;
       const time = document.createElement('p'); time.className = 'source-timestamp';
@@ -368,7 +369,7 @@ function renderDetail(key: MetricKey): void {
     }
     if (sourceMetric.freshnessBasis === 'verified') {
       const info = document.createElement('p'); info.className = 'source-timestamp';
-      info.textContent = 'Aktualität: bestätigter HA-Zustand. Die API liefert keine Meldezeit; der Gerätemesszeitpunkt ist unbekannt.';
+      info.textContent = 'Aktualität: bestätigter HA-Zustand. Eine verlässlich aktuelle HA-Meldezeit ist noch nicht verfügbar; der Gerätemesszeitpunkt ist unbekannt.';
       item.append(info);
     }
     sources.append(item);

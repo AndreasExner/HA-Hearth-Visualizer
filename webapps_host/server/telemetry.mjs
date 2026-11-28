@@ -16,9 +16,13 @@ export function validateMapping(mapping) {
 
 export function readSensor(entityId, definition, states, now = Date.now(), connected = true) {
   const entity = states[entityId];
-  const reportedAt = entity?.last_reported ?? null, verifiedAt = entity?.verified_at ?? null, updatedAt = entity?.last_updated ?? null;
+  // A JSON fragment's last_reported can be frozen since the last value change.
+  // Only the live metadata subscription may certify it as a true HA report.
+  const reportedAt = entity?.reported_time_cached ? null : entity?.last_reported ?? null;
+  const cachedReportedAt = entity?.reported_time_cached ? entity?.last_reported ?? null : null;
+  const verifiedAt = entity?.verified_at ?? null, updatedAt = entity?.last_updated ?? null;
   const freshnessBasis = reportedAt ? 'reported' : verifiedAt ? 'verified' : 'updated';
-  const base = { entityId, label: entity?.attributes?.friendly_name ?? entityId, value: null, unit: definition.unit, status: 'missing', reportedAt, verifiedAt, updatedAt, freshnessBasis };
+  const base = { entityId, label: entity?.attributes?.friendly_name ?? entityId, value: null, unit: definition.unit, status: 'missing', reportedAt, cachedReportedAt, verifiedAt, updatedAt, freshnessBasis };
   if (!entity) return base;
   if (entity.state === 'unavailable' || entity.state === 'unknown') return { ...base, status: entity.state };
   const state = String(entity.state ?? '').trim();

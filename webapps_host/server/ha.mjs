@@ -1,4 +1,5 @@
 import WebSocket from 'ws';
+import { reportingTemplate, parseReports, confirmState } from './reporting.mjs';
 
 /** state_changed misses identical HA reports. Periodic get_states confirms the
  * current HA state, not a physical device measurement timestamp. Read-only. */
@@ -17,9 +18,10 @@ export function connectHomeAssistant({ url, token, entityIds, onStates, onStatus
     if (stopped) return;
     onStatus('connecting');
     const ws = socket = new WebSocket(url, { handshakeTimeout: 10000, maxPayload: 8 * 1024 * 1024 });
-    let ready = false, subscriptionId = null, statesId = null;
+    let ready = false, subscriptionId = null, statesId = null, reportingId = null;
     const buffered = new Map();
-    const confirm = entity => ({ ...entity, verified_at: new Date().toISOString() });
+    let reports = new Map();
+    const confirm = entity => confirmState(entity, reports);
     function requestStates() {
       if (statesId !== null || ws.readyState !== WebSocket.OPEN) return;
       buffered.clear(); statesId = ++commandId;
@@ -34,6 +36,18 @@ export function connectHomeAssistant({ url, token, entityIds, onStates, onStatus
       else if (message.type === 'auth_ok') {
         subscriptionId = ++commandId;
         ws.send(JSON.stringify({ id: subscriptionId, type: 'subscribe_events', event_type: 'state_changed' }));
+        reportingId = ++commandId;
+        ws.send(JSON.stringify({ id: reportingId, type: 'render_template', template: reportingTemplate(entityIds) }));
+      } else if (message.type === 'result' && message.id === reportingId) {
+        // No device actions. An unavailable metadata subscription falls back
+        // to explicitly confirmed HA state, never to a fabricated report time.
+        if (!message.success) reportingId = null;
+      } else if (message.type === 'event' && message.id === reportingId) {
+        const parsed = parseReports(message.event?.result, allowed);
+        if (!parsed) return;
+        reports = parsed;
+        for (const [id, entity] of Object.entries(states)) states[id] = confirm(entity);
+        if (ready) onStates({ ...states });
       } else if (message.type === 'result' && message.id === subscriptionId) {
         subscriptionId = null;
         if (!message.success) { stopped = true; clearTimers(); onStatus('authentication_failed'); ws.close(); return; }
