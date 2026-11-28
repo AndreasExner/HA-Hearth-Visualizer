@@ -1,4 +1,4 @@
-# Local Webapps Host
+# Hearth Visualizer · Multi-Visual-Host
 
 Ein kleiner **HA-OS-App-Dienst** für mehrere eigene Webseiten. Die erste App zeigt Haus, PV, Speicher, Netz, zwei Wallboxen und Wärmepumpe als echte isometrische Three.js-Szene. **Rendering erfolgt auf dem iPad/im Browser**, nicht auf dem HA-Mini-PC. Alle Bibliotheken/Assets werden lokal ausgeliefert. Kein Hearth-Fork, keine Cloud-/KI-Inferenz.
 
@@ -9,6 +9,23 @@ Ein kleiner **HA-OS-App-Dienst** für mehrere eigene Webseiten. Die erste App ze
 - Three.js/TypeScript im Browser; adaptive Größe, DPR maximal 1,5, maximal ca. 30 FPS, Pause bei ausgeblendeter Szene und Reduced Motion, zugängliche Messwerte ohne WebGL.
 - Apps unter `apps/<id>/`, immutable Releases unter `apps/<id>/r/<version>/index.html`. Die Registry wird bei Seitenaufruf gelesen; neue Frontends brauchen keinen Container-Neubuild.
 - MVP enthält **nur Anzeige und Detailansichten**. Kein Logger, keine Gerätesteuerung, kein beliebiges Hochladen von Backend-Code.
+
+### Quellcode: ein Ordner pro Visual
+
+- `visuals/<id>/visual.json`: `schemaVersion: 1`, sichere `id` (wie Ordnername), `name`, optional `dataSource`.
+- `visuals/<id>/client/`: eigenes HTML, TypeScript/JavaScript, CSS und ggf. 3D-Code. Energie liegt unter `visuals/energy/client/`.
+- `shared/client/`: gemeinsame Host-URL-/Transport-Helfer. Fachliche UI und Szene bleiben beim jeweiligen Visual.
+- `server/`: gemeinsame Authentifizierung, eine HA-Verbindung, Datendienst und Release-Auslieferung.
+- `config/energy.json`: Sensorzuordnung des Energie-**Datendiensts**, gemeinsam für beliebig viele Energie-Visuals. Bei Erststart nach `/config/energy.json` kopiert; eigene Zuordnung danach nicht überschrieben.
+- `build/<id>/`: erzeugte Oberfläche; `bundled/apps/<id>/releases/<version>/`: unabhängig versioniertes Paket.
+
+`npm run build` entdeckt alle Definitionen unter `visuals/`, baut pro Visual einen isolierten Vite-Build und erstellt erst nach vollständiger Validierung die gemeinsame Release-Registry. Kein einzelner Browser-Router, der alle Visuals/3D-Bibliotheken lädt. Eine Wetter-/andere Oberfläche kann andere Bibliotheken nutzen. Der Host ist unabhängig von den Visual-Quellen: sein Container enthält nur Backend und gebaute Releases.
+
+**Visual ≠ Datendienst:** Mehrere Visuals können `dataSource: "energy"` verwenden und damit denselben geschützten Snapshot/SSE-Vertrag bekommen. Manifest-Zuordnung wird serverseitig geprüft; nur implementierte Datendienste sind erlaubt. `appId` im Snapshot benennt den Datendienst. Ohne `dataSource` ist das Visual statisch; seine Daten-API liefert 404. Legacy-Manifest mit `id: "energy"` bleibt kompatibel.
+
+**Weiteres Visual hinzufügen:** eigener Ordner `visuals/<neue-id>/` mit Definition und `client/index.html`; im Client relative Assets und `shared/client/host.ts` für API-Basis/Visual-ID nutzen. Nach Anmeldung liefert `/api/apps/<visual-id>/snapshot` die Daten und `/api/apps/<visual-id>/events` named SSE-`snapshot`-Events. `npm run build`/`npm test`, anschließend das erzeugte Release per unabhängiger Aktivierung oder App-Store-Version installieren. Ein neuer Datentyp braucht bewusst einen neuen Server-Vertrag mit begrenzter Sensorzuordnung, niemals Client-Tokens oder freie Entity-Proxys.
+
+Aktuell wird das Energie-3D-Visual ausgeliefert. Zweites Visual, Release-Matrix und gemeinsame Daten-API sind in Fixtures geprüft; es wird nicht behauptet, dass bereits ein Wetter-Visual existiert.
 
 ## Lokal entwickeln
 
@@ -41,7 +58,7 @@ HA-App hat `homeassistant_api: true`: der **serverseitige** Supervisorzugang hat
 
 **Alternative lokales Paket:** `npm run build` und `npm run prepare:ha` erzeugen weiterhin `ha-package/webapps_host/` zum sicheren Kopieren in den lokalen HA-App-Ordner. Repository- und lokale App haben jedoch unterschiedliche HA-IDs und Konfigurationsordner. Ein Wechsel erfordert eine bewusste Datenübernahme; nicht zwei Apps gleichzeitig auf Host-Port 8100 starten oder die alte vor erfolgreicher Umstellung deinstallieren.
 
-**Repository pflegen:** Das veröffentlichte Projekt enthält App-Konfiguration, Dockerfile, vollständigen Quellcode und gebaute Releases unter `webapps_host/`. App-Version in `config.yaml` und `package.json` erhöhen (Lockfile synchronisieren), bauen, testen, gebaute Assets mit committen. GitHub Actions prüft Frontend, Tests und Container für amd64/aarch64. Der initiale Export aus diesem Workspace wird mit `npm run prepare:repo` in das separat geklonte Repository erzeugt; er veröffentlicht keine MCP-, Browser-, Sensorinventar-, Daten- oder Passwortdateien.
+**Repository pflegen:** Dieses Git-Repository ist die maßgebliche Entwicklungsquelle. App-Version in `config.yaml` und `package.json` erhöhen (Lockfile synchronisieren), bauen, testen, gebaute Assets mit committen. GitHub Actions prüft sämtliche Visual-Releases, Tests und Container für amd64/aarch64. Nicht erneut aus dem alten Prototyp-Ordner exportieren: das würde die neue Visual-Struktur überschreiben. Keine Daten-, Passwort-, MCP- oder Logdateien veröffentlichen.
 
 ## Unabhängige Frontend-Updates / weitere Apps
 
@@ -63,7 +80,15 @@ Embedded-Modus auch außerhalb eines iframe erzwingen: `apps/energy/?view=embedd
 
 Für Hearth und den Host möglichst **denselben Hostnamen und dasselbe Schema** benutzen, z. B. `http://192.168.66.20:8099` und `http://192.168.66.20:8100`. Verschiedene Ports sind verschiedene Origins, aber hierbei dieselbe Site. Der iframe ruft seine eigene Host-API auf, nicht die Hearth-API. Drittanbieter-Cookie-Sperren werden nicht durch Polling umgangen: bei unterschiedlichen Hostnamen/Schemas eine gemeinsame HTTPS-Site hinter einem lokalen Reverse Proxy einrichten. Login zuerst im direkten Host-Tab testen und danach im iframe. Echte Safari-Sitzung muss noch auf dem Gerät geprüft werden.
 
-Die Source-Zeit ist HA-`last_reported`, falls geliefert, sonst `last_updated`; das ist **kein garantierter Messzeitpunkt des physischen Geräts**. Unveränderte Werte ohne neuen HA-Zeitstempel können daher vorsichtshalber als veraltet erscheinen. Die konfigurierte Aktualitätsgrenze kann je Quelle angepasst werden.
+### Zeitstempel und Aktualitätsbewertung
+
+`last_updated` bezeichnet die letzte Änderung von Wert oder Attributen; unveränderte `0 W` können diese Zeit stundenlang behalten. Das ist kein Zeitzonenfehler und kein Beleg eines Empfangsausfalls. `state_changed` allein aktualisiert wiederholte identische Zustände nicht. Deshalb bestätigt der Host alle 60 Sekunden die HA-Zustände mit `get_states`; neue Events während der Abfrage werden gepuffert und ältere Antworten nicht über neuere Änderungen gelegt. Ausgefallene/verschwundene Quellen bleiben fehlend, Ausfälle bleiben veraltet.
+
+Priorität für die Aktualität: echte `last_reported`, falls vorhanden; ansonsten `verified_at` (Host hat den aktuellen HA-Zustand erfolgreich abgefragt), nur ohne beides der Änderungszeitstempel. Eine alte echte Meldezeit wird nicht durch Polling aufgefrischt. **Die erfolgreiche HA-Abfrage bestätigt nicht, wann das physische Gerät gemessen hat.** Insbesondere Fahrzeug-/Cloudwerte bleiben Schätzungen; der Gerätemesszeitpunkt ist unbekannt. Der Dialog zeigt „In HA gemeldet“, „HA-Zustand geprüft“ und „Wert/Attribute geändert“ getrennt.
+
+Alle ISO-Zeitstempel mit UTC/Offset werden als Epoch-Zeit verglichen. Anzeige erfolgt einheitlich in der Browser-Zeitzone. Die Browser-SSE-Timeoutprüfung beruht auf monotoner Empfangszeit (`performance.now`) und vergleicht nicht die Browser-Uhr mit der Host-Uhr. Die konfigurierbare Grenze pro Sensor gilt weiterhin; fehlende oder in der Zukunft liegende Zeitstempel werden nicht blind als aktuell ausgegeben.
+
+**Restlast-Folgefehler:** `houseOther` braucht aktuelle AC-/Netzbilanz sowie WP und beide Ladepunkte. Wenn eine Eingangsgröße veraltet/fehlend ist oder Teilwerte den Gesamtverbrauch unplausibel überschreiten, bleibt die Restlast leer. Status und Detailtext benennen nun die blockierende Größe statt pauschal „Keine Datenquelle“ zu zeigen. Fehlende Teilwerte werden nicht als Null verrechnet.
 
 ## Grenzen / Abnahme
 

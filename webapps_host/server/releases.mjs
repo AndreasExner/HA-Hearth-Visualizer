@@ -9,6 +9,7 @@ export async function validateRelease(directory, expectedId, expectedVersion) {
   const root = await realpath(directory);
   const manifest = JSON.parse(await readFile(path.join(root, 'manifest.json'), 'utf8'));
   if (manifest.schemaVersion !== 1 || manifest.id !== expectedId || manifest.version !== expectedVersion || manifest.entry !== 'index.html' || typeof manifest.name !== 'string') throw new Error('Ungültiges App-Manifest');
+  if (manifest.dataSource !== undefined && (typeof manifest.dataSource !== 'string' || !SAFE_ID.test(manifest.dataSource))) throw new Error('Ungültiger Datendienst im Visual-Manifest');
   let count = 0, bytes = 0;
   async function visit(dir) {
     for (const item of await readdir(dir)) {

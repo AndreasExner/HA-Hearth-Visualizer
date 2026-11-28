@@ -16,7 +16,9 @@ export function validateMapping(mapping) {
 
 export function readSensor(entityId, definition, states, now = Date.now(), connected = true) {
   const entity = states[entityId];
-  const base = { entityId, label: entity?.attributes?.friendly_name ?? entityId, value: null, unit: definition.unit, status: 'missing', reportedAt: entity?.last_reported ?? entity?.last_updated ?? null };
+  const reportedAt = entity?.last_reported ?? null, verifiedAt = entity?.verified_at ?? null, updatedAt = entity?.last_updated ?? null;
+  const freshnessBasis = reportedAt ? 'reported' : verifiedAt ? 'verified' : 'updated';
+  const base = { entityId, label: entity?.attributes?.friendly_name ?? entityId, value: null, unit: definition.unit, status: 'missing', reportedAt, verifiedAt, updatedAt, freshnessBasis };
   if (!entity) return base;
   if (entity.state === 'unavailable' || entity.state === 'unknown') return { ...base, status: entity.state };
   const state = String(entity.state ?? '').trim();
@@ -24,8 +26,8 @@ export function readSensor(entityId, definition, states, now = Date.now(), conne
   const factor = UNITS[definition.unit]?.[entity.attributes?.unit_of_measurement];
   const value = Number(state) * factor;
   if (factor === undefined || !Number.isFinite(value) || (definition.unit === '%' && (value < 0 || value > 100))) return { ...base, status: 'invalid' };
-  const timestamp = Date.parse(base.reportedAt);
-  const stale = !connected || !Number.isFinite(timestamp) || now - timestamp > (definition.staleAfterSeconds ?? 300) * 1000;
+  const timestamp = Date.parse(reportedAt ?? verifiedAt ?? updatedAt);
+  const stale = !connected || !Number.isFinite(timestamp) || timestamp > now + 60_000 || now - timestamp > (definition.staleAfterSeconds ?? 300) * 1000;
   return { ...base, value, status: stale ? 'stale' : 'ok' };
 }
 
@@ -43,11 +45,16 @@ export function buildSnapshot(mapping, states, connection = 'connected', mode = 
   const grid = metrics.grid;
   const totalValid = inverter.status === 'ok' && grid.status === 'ok';
   const total = totalValid ? inverter.value - grid.value : null;
-  metrics.houseTotal = { key: 'houseTotal', label: 'Haus · Gesamt', value: total !== null && total >= -100 ? Math.max(0, total) : null, unit: 'W', status: totalValid && total >= -100 ? 'ok' : 'missing', sources: [...inverter.sources, ...grid.sources], estimated: true, detail: 'Bilanz aus Wechselrichter-AC minus Netzeinspeisung. Enthält Wärmepumpe und Wallboxen. Zeitversatz/weitere Erzeuger können die Bilanz verfälschen; PV-DC und Speicher nicht zusätzlich addiert.' };
+  const totalStatus = totalValid ? total >= -100 ? 'ok' : 'invalid' : [inverter, grid].find(m => m.status !== 'ok').status;
+  const totalReason = totalValid ? total < -100 ? 'Widersprüchliche AC-/Netzbilanz.' : '' : `Berechnung wartet auf: ${[inverter, grid].filter(m => m.status !== 'ok').map(m => `${m.label} (${m.status})`).join(', ')}.`;
+  metrics.houseTotal = { key: 'houseTotal', label: 'Haus · Gesamt', value: total !== null && total >= -100 ? Math.max(0, total) : null, unit: 'W', status: totalStatus, sources: [...inverter.sources, ...grid.sources], estimated: true, detail: `${totalReason} Bilanz aus Wechselrichter-AC minus Netzeinspeisung. Enthält Wärmepumpe und Wallboxen. Zeitversatz/weitere Erzeuger können die Bilanz verfälschen; PV-DC und Speicher nicht zusätzlich addiert.`.trim() };
   const consumers = [metrics.heatPump, metrics.wallboxCarport, metrics.wallboxAnbau];
   const residualValid = metrics.houseTotal.status === 'ok' && consumers.every(m => m.status === 'ok');
   const residual = residualValid ? metrics.houseTotal.value - consumers.reduce((sum, m) => sum + m.value, 0) : null;
-  metrics.houseOther = { key: 'houseOther', label: 'Übriges Haus · Schätzung', value: residual !== null && residual >= -100 ? Math.max(0, residual) : null, unit: 'W', status: residual !== null && residual >= -100 ? 'ok' : 'missing', sources: [...metrics.houseTotal.sources, ...consumers.flatMap(m => m.sources)], estimated: true, detail: 'Restwert nach Abzug WP/Wallboxen. Wegen Fahrzeug-Telemetrie und Zeitversatz nur Schätzung; bei fehlenden oder widersprüchlichen Daten keine Zahl.' };
+  const residualInputs = [metrics.houseTotal, ...consumers];
+  const residualStatus = residualValid ? residual >= -100 ? 'ok' : 'invalid' : residualInputs.find(m => m.status !== 'ok').status;
+  const residualReason = residualValid ? residual < -100 ? 'Teilwerte überschreiten den Gesamtverbrauch.' : '' : `Berechnung wartet auf: ${residualInputs.filter(m => m.status !== 'ok').map(m => `${m.label} (${m.status})`).join(', ')}.`;
+  metrics.houseOther = { key: 'houseOther', label: 'Übriges Haus · Schätzung', value: residual !== null && residual >= -100 ? Math.max(0, residual) : null, unit: 'W', status: residualStatus, sources: [...metrics.houseTotal.sources, ...consumers.flatMap(m => m.sources)], estimated: true, detail: `${residualReason} Restwert nach Abzug WP/Wallboxen. Wegen Fahrzeug-Telemetrie und Zeitversatz nur Schätzung; bei fehlenden oder widersprüchlichen Daten keine Zahl.`.trim() };
   return { schemaVersion: 1, appId: 'energy', mode, connection, generatedAt: new Date(now).toISOString(), batteryDirectionConfirmed: mapping.batteryPositive !== 'unknown', metrics, notes: ['PV ist DC; Haus-Gesamtverbrauch wird aus AC und Netzbilanz geschätzt.', 'WP und Wallboxen sind Teil des Hausgesamtverbrauchs, keine zusätzlichen Summanden.', 'EV9-Leistung stammt vom Fahrzeug und kann verzögert sein.', ...(mapping.batteryPositive === 'unknown' ? ['Batterie-Vorzeichen noch nicht bestätigt: keine Lade-/Entladerichtung.'] : [])] };
 }
 

@@ -8,7 +8,9 @@ import { validateRelease } from '../server/releases.mjs';
 import { initializeData } from '../server/bootstrap.mjs';
 
 test('LAN API is protected, writes/origin spoofing denied, ingress trusted only by socket', async () => {
-  const app = createApplication({dataDir:tmpdir(),password:'test-long-password-not-for-production',getSnapshot:()=>({}),subscribe:()=>()=>{}});
+  const root=await mkdtemp(path.join(tmpdir(),'ha-auth-test-'));
+  await makeRelease(root,'energy','v1'); await registry(root,{energy:'v1'});
+  const app = createApplication({dataDir:root,password:'test-long-password-not-for-production',getSnapshot:()=>({}),subscribe:()=>()=>{}});
   const server = app.listen(0,'127.0.0.1'); await new Promise(r=>server.once('listening',r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
@@ -19,7 +21,7 @@ test('LAN API is protected, writes/origin spoofing denied, ingress trusted only 
     assert.equal(login.status,200); const cookie=login.headers.get('set-cookie'); assert.match(cookie,/HttpOnly/i);
     assert.equal((await fetch(base+'/api/apps/energy/snapshot',{headers:{Cookie:cookie}})).status,200);
     assert.equal((await fetch(base+'/api/call_service',{method:'POST',headers:{Origin:base,Cookie:cookie}})).status,404);
-  } finally { server.closeAllConnections(); await new Promise(r=>server.close(r)); }
+  } finally { server.closeAllConnections(); await new Promise(r=>server.close(r)); await rm(root,{recursive:true,force:true}); }
   const restricted=createApplication({dataDir:tmpdir(),ingress:true,getSnapshot:()=>({}),subscribe:()=>()=>{}}).listen(0,'127.0.0.1');
   await new Promise(r=>restricted.once('listening',r));
   try { assert.equal((await fetch(`http://127.0.0.1:${restricted.address().port}/health`,{headers:{'X-Forwarded-For':'172.30.32.2'}})).status,403); } finally { restricted.closeAllConnections(); await new Promise(r=>restricted.close(r)); }
@@ -79,11 +81,11 @@ test('first start into existing data folder installs assets before registry; res
   } finally { await rm(root,{recursive:true,force:true}); }
 });
 
-async function makeRelease(root, id, version) {
+async function makeRelease(root, id, version, dataSource) {
   const dir = path.join(root, 'apps', id, 'releases', version);
   await mkdir(dir, { recursive: true });
   await writeFile(path.join(dir, 'index.html'), `<html>${id}-${version}</html>`);
-  await writeFile(path.join(dir, 'manifest.json'), JSON.stringify({ schemaVersion: 1, id, name: id, version, entry: 'index.html' }));
+  await writeFile(path.join(dir, 'manifest.json'), JSON.stringify({ schemaVersion: 1, id, name: id, version, entry: 'index.html', ...(dataSource ? {dataSource} : {}) }));
 }
 async function registry(root, apps) {
   await writeFile(path.join(root, 'active.json'), JSON.stringify({ schemaVersion: 1, apps }));
@@ -103,6 +105,9 @@ test('app upgrade and rollback update bundled frontend but retain mapping and ol
     assert.equal(JSON.parse(await readFile(path.join(data, 'active.json.previous'))).apps.energy, 'v1');
     assert.equal(await readFile(path.join(data, 'energy.json'), 'utf8'), '{"custom":true}');
     await access(path.join(data, 'apps/energy/releases/v1/index.html'));
+    await makeRelease(seed, 'energy-table', 'v1', 'energy');
+    await registry(seed, {energy:'v2','energy-table':'v1'}); await initializeData(data,seed,mapping);
+    assert.equal(JSON.parse(await readFile(path.join(data,'active.json'))).apps['energy-table'],'v1');
     await registry(seed, { energy: 'v1' }); await initializeData(data, seed, mapping);
     assert.equal(JSON.parse(await readFile(path.join(data, 'active.json'))).apps.energy, 'v1');
   } finally { await rm(root, { recursive: true, force: true }); }
@@ -138,4 +143,22 @@ test('legacy baseline absence and invalid update do not overwrite active registr
     assert.equal(await readFile(path.join(data, 'active.json'), 'utf8'), previous);
     assert.equal(await readFile(path.join(data, 'bundled-baseline.json'), 'utf8'), baseline);
   } finally { await rm(root, { recursive: true, force: true }); }
+});
+
+test('multiple visuals share an explicit dataset, static and unknown contracts have no data API', async () => {
+  const root=await mkdtemp(path.join(tmpdir(),'ha-visual-api-test-'));
+  let server;
+  try {
+    await makeRelease(root,'energy','v1','energy'); await makeRelease(root,'energy-table','v1','energy');
+    await makeRelease(root,'static-visual','v1'); await makeRelease(root,'unknown-data','v1','weather');
+    await registry(root,{energy:'v1','energy-table':'v1','static-visual':'v1','unknown-data':'v1'});
+    server=createApplication({dataDir:root,demo:true,getSnapshot:id=>({appId:id}),subscribe:()=>()=>{}}).listen(0,'127.0.0.1');
+    await new Promise(r=>server.once('listening',r));
+    const base=`http://127.0.0.1:${server.address().port}`;
+    assert.deepEqual(await (await fetch(base+'/api/apps/energy-table/snapshot')).json(),{appId:'energy'});
+    for(const id of ['static-visual','unknown-data','missing']) assert.equal((await fetch(`${base}/api/apps/${id}/snapshot`)).status,404);
+    const stream=await fetch(base+'/api/apps/energy-table/events');
+    const reader=stream.body.getReader(); const chunk=await reader.read();
+    assert.match(new TextDecoder().decode(chunk.value),/event: snapshot\ndata: {"appId":"energy"}/); await reader.cancel();
+  } finally {if(server){server.closeAllConnections();await new Promise(r=>server.close(r));}await rm(root,{recursive:true,force:true});}
 });

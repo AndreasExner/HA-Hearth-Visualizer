@@ -3,6 +3,8 @@ build
 data
 ha-package
 client
+visuals
+shared
 tests
 ha-app
 ha-repository

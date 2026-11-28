@@ -1,7 +1,7 @@
 name: Hearth Visualizer
-version: "0.1.1"
+version: "0.1.2"
 slug: webapps_host
-description: Lokale Browser-Webapps mit gemeinsamem lesenden HA-Datendienst
+description: Mehrere unabhängige Visuals mit gemeinsamem lesenden HA-Datendienst
 url: https://github.com/AndreasExner/HA-Hearth-Visualizer
 arch:
   - amd64

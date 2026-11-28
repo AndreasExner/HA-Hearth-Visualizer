@@ -1,6 +1,6 @@
 {
   "name": "ha-webapps-host",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "node server/index.mjs --demo",
     "start": "node server/index.mjs",
-    "build": "tsc --noEmit && vite build && node tools/release.mjs",
+    "build": "tsc --noEmit && node tools/build.mjs && node tools/release.mjs",
     "check": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs",
     "release": "node tools/release.mjs",

@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.1.2
+
+- Unveränderte HA-Messwerte (z. B. 0 W am Abend) nicht mehr allein wegen alter Änderungszeit fälschlich veraltet: periodischer read-only HA-Abgleich.
+- Meldezeit, Änderungszeit und bestätigter HA-Zustand im Detail getrennt; Browser-SSE-Alter unabhängig von Host-Uhr.
+- Restlast erklärt veraltete/fehlende oder widersprüchliche Eingangsgrößen.
+- Kopfzeile „Übersicht Energie und PV“, Überschrift über der 3D-Szene entfernt.
+- Ein Ordner pro Visual unter `visuals/<id>/`; separate Builds/Releases und gemeinsam genutzte, explizit zugeordnete Datendienste.
+- Bestehende Energie-URL, HA-Konfiguration und eigene Sensorzuordnungen bleiben erhalten.
+
 ## 0.1.1
 
 - Erstes GitHub-App-Repository: Installation und Updates im Home-Assistant-App-Store.

@@ -51,15 +51,27 @@ export function createApplication({ dataDir, getSnapshot, subscribe, password = 
   app.use('/api', (req, res, next) => auth(req) ? next() : res.sendStatus(401));
   app.get('/api/apps', async (_req, res) => {
     const apps = await loadRegistry(dataDir);
-    res.json(apps.map(({ id, name, version }) => ({ id, name, version, url: `apps/${id}/` })));
+    res.json(apps.map(({ id, name, version, dataSource }) => ({ id, name, version, dataSource: dataSource ?? (id === 'energy' ? 'energy' : null), url: `apps/${id}/` })));
   });
-  app.get('/api/apps/:id/snapshot', (req, res) => req.params.id === 'energy' ? res.json(getSnapshot()) : res.sendStatus(404));
-  app.get('/api/apps/:id/events', (req, res) => {
-    if (req.params.id !== 'energy') return res.sendStatus(404);
+  async function datasetFor(id) {
+    if (!SAFE_ID.test(id)) return null;
+    const visual = (await loadRegistry(dataDir)).find(app => app.id === id);
+    if (!visual) return null;
+    const dataSource = visual.dataSource ?? (id === 'energy' ? 'energy' : null);
+    // Explicit server contract allowlist. Static visuals need no dataset.
+    return dataSource === 'energy' ? dataSource : null;
+  }
+  app.get('/api/apps/:id/snapshot', async (req, res) => {
+    const dataset = await datasetFor(req.params.id);
+    return dataset ? res.json(getSnapshot(dataset)) : res.sendStatus(404);
+  });
+  app.get('/api/apps/:id/events', async (req, res) => {
+    const dataset = await datasetFor(req.params.id);
+    if (!dataset) return res.sendStatus(404);
     res.setHeader('Content-Type', 'text/event-stream'); res.setHeader('Connection', 'keep-alive'); res.setHeader('X-Accel-Buffering', 'no'); res.flushHeaders();
     function send() {
       if (!auth(req)) { res.write('event: access-denied\ndata: {}\n\n'); res.end(); return; }
-      if (!res.writableEnded) res.write(`event: snapshot\ndata: ${JSON.stringify(getSnapshot())}\n\n`);
+      if (!res.writableEnded) res.write(`event: snapshot\ndata: ${JSON.stringify(getSnapshot(dataset))}\n\n`);
     }
     send(); const stop = subscribe(send); const timer = setInterval(send, 15000);
     req.on('close', () => { clearInterval(timer); stop(); });

@@ -1,56 +1,73 @@
 import WebSocket from 'ws';
 
-/** Only this server uses the HA credential. No call_service or arbitrary proxy. */
-export function connectHomeAssistant({ url, token, entityIds, onStates, onStatus }) {
-  let socket, retry, heartbeat, watchdog, stopped = false, attempt = 0, commandId = 0;
+/** state_changed misses identical HA reports. Periodic get_states confirms the
+ * current HA state, not a physical device measurement timestamp. Read-only. */
+export function connectHomeAssistant({ url, token, entityIds, onStates, onStatus, refreshIntervalMs = 60_000 }) {
+  let socket, retry, heartbeat, watchdog, refresh, requestTimer, stopped = false, attempt = 0, commandId = 0;
   const allowed = new Set(entityIds);
   const states = {};
+  function clearTimers() { clearInterval(heartbeat); clearInterval(refresh); clearTimeout(watchdog); clearTimeout(requestTimer); }
   function reconnect() {
+    clearTimers();
     if (stopped) return;
     onStatus('disconnected');
-    clearInterval(heartbeat); clearTimeout(watchdog);
     retry = setTimeout(start, Math.min(30000, 1000 * 2 ** Math.min(attempt++, 5)));
   }
   function start() {
     if (stopped) return;
     onStatus('connecting');
-    socket = new WebSocket(url, { handshakeTimeout: 10000, maxPayload: 8 * 1024 * 1024 });
-    let ready = false, subscribed = false;
+    const ws = socket = new WebSocket(url, { handshakeTimeout: 10000, maxPayload: 8 * 1024 * 1024 });
+    let ready = false, subscriptionId = null, statesId = null;
     const buffered = new Map();
-    watchdog = setTimeout(() => socket.terminate(), 15000);
-    socket.on('message', bytes => {
+    const confirm = entity => ({ ...entity, verified_at: new Date().toISOString() });
+    function requestStates() {
+      if (statesId !== null || ws.readyState !== WebSocket.OPEN) return;
+      buffered.clear(); statesId = ++commandId;
+      ws.send(JSON.stringify({ id: statesId, type: 'get_states' }));
+      requestTimer = setTimeout(() => ws.terminate(), 15000);
+    }
+    watchdog = setTimeout(() => ws.terminate(), 15000);
+    ws.on('message', bytes => {
       let message; try { message = JSON.parse(bytes.toString()); } catch { return; }
-      if (message.type === 'auth_required') socket.send(JSON.stringify({ type: 'auth', access_token: token }));
-      else if (message.type === 'auth_invalid') { stopped = true; clearTimeout(watchdog); onStatus('authentication_failed'); socket.close(); }
+      if (message.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: token }));
+      else if (message.type === 'auth_invalid') { stopped = true; clearTimers(); onStatus('authentication_failed'); ws.close(); }
       else if (message.type === 'auth_ok') {
-        socket.send(JSON.stringify({ id: ++commandId, type: 'subscribe_events', event_type: 'state_changed' }));
-      } else if (message.type === 'result' && !ready) {
-        if (!message.success) { stopped = true; clearTimeout(watchdog); onStatus('authentication_failed'); socket.close(); return; }
-        if (!subscribed) { subscribed = true; socket.send(JSON.stringify({ id: ++commandId, type: 'get_states' })); }
-        else {
+        subscriptionId = ++commandId;
+        ws.send(JSON.stringify({ id: subscriptionId, type: 'subscribe_events', event_type: 'state_changed' }));
+      } else if (message.type === 'result' && message.id === subscriptionId) {
+        subscriptionId = null;
+        if (!message.success) { stopped = true; clearTimers(); onStatus('authentication_failed'); ws.close(); return; }
+        requestStates();
+      } else if (message.type === 'result' && message.id === statesId) {
+          statesId = null; clearTimeout(requestTimer);
+          if (!message.success || !Array.isArray(message.result)) { ws.terminate(); return; }
           for (const key of Object.keys(states)) delete states[key];
-          for (const entity of message.result ?? []) if (allowed.has(entity.entity_id)) states[entity.entity_id] = entity;
+          for (const entity of message.result) if (allowed.has(entity.entity_id)) states[entity.entity_id] = confirm(entity);
           for (const [id, entity] of buffered) {
             const current = states[id];
             if (!entity) delete states[id];
-            else if (!current || Date.parse(entity.last_updated) >= Date.parse(current.last_updated)) states[id] = entity;
+            else if (!current || Date.parse(entity.last_updated) >= Date.parse(current.last_updated)) states[id] = confirm(entity);
           }
           buffered.clear();
-          ready = true; attempt = 0; clearTimeout(watchdog); onStatus('connected'); onStates({ ...states });
-          heartbeat = setInterval(() => { if (socket.readyState === WebSocket.OPEN) { socket.ping(); clearTimeout(watchdog); watchdog = setTimeout(() => socket.terminate(), 10000); } }, 25000);
-        }
+          onStates({ ...states });
+          if (!ready) {
+            ready = true; attempt = 0; clearTimeout(watchdog); onStatus('connected');
+            refresh = setInterval(requestStates, refreshIntervalMs);
+            heartbeat = setInterval(() => { if (ws.readyState === WebSocket.OPEN) { ws.ping(); clearTimeout(watchdog); watchdog = setTimeout(() => ws.terminate(), 10000); } }, 25000);
+          }
       } else if (message.type === 'event') {
-        const { entity_id: id, new_state: entity } = message.event?.data ?? {};
+        const { entity_id: id, new_state: raw } = message.event?.data ?? {};
         if (allowed.has(id)) {
-          if (!ready) buffered.set(id, entity);
-          else { if (entity) states[id] = entity; else delete states[id]; onStates({ ...states }); }
+          const entity = raw ? confirm(raw) : null;
+          if (statesId !== null) buffered.set(id, entity);
+          if (ready) { if (entity) states[id] = entity; else delete states[id]; onStates({ ...states }); }
         }
       }
     });
-    socket.on('pong', () => clearTimeout(watchdog));
-    socket.on('error', () => { /* No URLs, tokens or raw authentication errors in logs. */ });
-    socket.on('close', reconnect);
+    ws.on('pong', () => clearTimeout(watchdog));
+    ws.on('error', () => { /* No URLs, tokens or raw authentication errors in logs. */ });
+    ws.on('close', reconnect);
   }
   start();
-  return () => { stopped = true; clearTimeout(retry); clearTimeout(watchdog); clearInterval(heartbeat); socket?.terminate(); };
+  return () => { stopped = true; clearTimeout(retry); clearTimers(); socket?.terminate(); };
 }

@@ -12,4 +12,5 @@ await rm(out, { recursive: true, force: true }); await mkdir(out, { recursive: t
 for (const name of ['server', 'tools', 'config', 'bundled', 'package.json', 'package-lock.json', 'THIRD_PARTY_NOTICES.md']) await cp(path.join(root, name), path.join(out, name), { recursive: true });
 for (const name of ['config.yaml', 'Dockerfile', '.dockerignore', 'CHANGELOG.md']) await cp(path.join(metadata, name), path.join(out, name));
 await writeFile(path.join(out, 'DOCS.md'), await readFile(path.join(root, 'README.md')));
+await writeFile(path.join(root, 'DOCS.md'), await readFile(path.join(root, 'README.md')));
 console.log('HA-App-Paket vorbereitet: ha-package/webapps_host');

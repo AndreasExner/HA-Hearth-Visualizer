@@ -7,6 +7,9 @@ export interface MetricSource {
   unit: string;
   status: string;
   reportedAt: string | null;
+  verifiedAt?: string | null;
+  updatedAt?: string | null;
+  freshnessBasis?: 'reported' | 'verified' | 'updated';
 }
 
 export interface Metric {
@@ -49,7 +52,7 @@ export interface HostedApp {
 }
 
 export const STATUS_LABELS: Record<MetricStatus, string> = {
-  ok: 'Aktuell', missing: 'Keine Datenquelle', unavailable: 'Nicht verfügbar',
+  ok: 'Aktuell', missing: 'Keine Daten', unavailable: 'Nicht verfügbar',
   unknown: 'Unbekannt', invalid: 'Ungültiger Messwert', stale: 'Veraltet',
 };
 
@@ -98,6 +101,9 @@ export function parseSnapshot(input: unknown): EnergySnapshot | null {
         unit: typeof source.unit === 'string' ? source.unit : '',
         status: source.value !== null && sourceValue === null ? 'invalid' : typeof source.status === 'string' ? source.status : 'unknown',
         reportedAt: typeof source.reportedAt === 'string' && Number.isFinite(Date.parse(source.reportedAt)) ? source.reportedAt : null,
+        verifiedAt: typeof source.verifiedAt === 'string' && Number.isFinite(Date.parse(source.verifiedAt)) ? source.verifiedAt : null,
+        updatedAt: typeof source.updatedAt === 'string' && Number.isFinite(Date.parse(source.updatedAt)) ? source.updatedAt : null,
+        ...(source.freshnessBasis === 'reported' || source.freshnessBasis === 'verified' || source.freshnessBasis === 'updated' ? { freshnessBasis: source.freshnessBasis } : {}),
       }];
     }) : [];
     metrics[key] = {

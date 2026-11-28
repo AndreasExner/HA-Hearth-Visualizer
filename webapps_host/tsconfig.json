@@ -6,5 +6,5 @@
     "forceConsistentCasingInFileNames": true,
     "useDefineForClassFields": true, "noUnusedLocals": true, "noUnusedParameters": true
   },
-  "include": ["client"]
+  "include": ["visuals/*/client", "shared/client"]
 }

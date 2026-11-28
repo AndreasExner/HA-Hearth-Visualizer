@@ -1,6 +1,6 @@
 # HA Hearth Visualizer
 
-Home-Assistant-App-Repository für einen kleinen lokalen Web-/Datendienst und eine unabhängige **3D-Hausenergie-Anzeige**. Schematisches Haus mit PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkten. Die Oberfläche lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
+Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren unabhängigen Visuals**. Das erste Visual ist die 3D-Übersicht „Energie und PV“: Haus, PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkte. Jedes Visual hat seine eigene URL und lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
 
 [![Repository zu Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAndreasExner%2FHA-Hearth-Visualizer)
 
@@ -26,11 +26,28 @@ HTTP ausschließlich im vertrauenswürdigen LAN verwenden; HTTPS wird empfohlen.
 
 ## Entwicklung
 
+### Ein Ordner pro Visual, ein gemeinsamer Host
+
+- [webapps_host/visuals/energy](webapps_host/visuals/energy): vollständige Energie-Oberfläche mit eigenem Client und Visual-Definition.
+- [webapps_host/shared/client](webapps_host/shared/client): gemeinsame Browser-Helfer für Host-URLs und Transportaktualität.
+- [webapps_host/server](webapps_host/server): eine HA-Verbindung, Authentifizierung, statische Auslieferung und explizite read-only Datendienste.
+- [webapps_host/config/energy.json](webapps_host/config/energy.json): **eine Sensorzuordnung für den Energie-Datendienst**, nicht eine Kopie pro Visual.
+
+Ein weiteres Visual erhält einen eigenen Ordner unter `visuals/<id>/` mit `visual.json` und `client/index.html`. `npm run build` entdeckt und baut alle Visuals getrennt nach `build/<id>/`, anschließend werden unabhängige Releases erzeugt. Das Feld `dataSource: "energy"` in der Visual-Definition erlaubt mehrere unterschiedliche Darstellungen derselben Energiedaten. Visuals ohne Datendienst sind ebenfalls möglich; neue Datentypen benötigen einen ausdrücklich implementierten Backend-Vertrag, keine beliebigen HA-Proxys. Aktuell ist **ein produktives Visual** enthalten; Mehrfach-Build/API sind mit einem zweiten Test-Visual geprüft.
+
+URLs bleiben `apps/<visual-id>/`. `/api/apps` liefert die Visual-Liste; `/api/apps/<visual-id>/snapshot` und `events` liefern den im Manifest zugeordneten Datendienst. Die Snapshot-ID bezeichnet den **Datendienst**, also `energy`, nicht zwingend die ID der Oberfläche. Ordner/URLs des bisherigen Energie-Visuals und persistente Sensorzuordnung bleiben kompatibel.
+
 Das vollständige Node-/TypeScript-Projekt befindet sich unter [webapps_host](webapps_host). Node.js ab Version 22. Abhängigkeiten mit `npm ci` installieren. `npm run build` erzeugt die versionierte Oberfläche, `npm test` prüft den Dienst, `npm run dev` startet eine eindeutig markierte lokale **Demo ohne HA-Verbindung**.
 
 Für ein App-Store-Update **beide Versionsnummern** in [webapps_host/config.yaml](webapps_host/config.yaml) und [webapps_host/package.json](webapps_host/package.json) erhöhen (Lockfile synchronisieren), bauen, testen und die neue Oberfläche unter [webapps_host/bundled](webapps_host/bundled) mit committen. GitHub Actions prüft Tests, reproduzierbare Frontend-Artefakte sowie Containerbuild und Startpfad für beide Architekturen. Der Supervisor baut bei Installation/Update aus diesem Repository; GitHub Actions veröffentlicht **keine Container in einer Registry**.
 
 Weitere Details, Messgrenzen und unabhängige Frontend-Updates: [App-Dokumentation](webapps_host/DOCS.md). Änderungen: [Changelog](webapps_host/CHANGELOG.md).
+
+## Aktualität und Restlast
+
+HA-`last_updated` ist die letzte Änderung von Wert/Attributen – **nicht** der letzte Empfang eines unveränderten Messwerts. Der Host hört auf Zustandsänderungen und bestätigt alle 60 Sekunden die aktuellen HA-Zustände durch eine lesende Abfrage. Wenn HA die echte `last_reported`-Zeit liefert, bleibt diese für die Aktualität maßgeblich. Andernfalls gilt der bestätigte HA-Zustand; der physische Gerätemesszeitpunkt bleibt ausdrücklich unbekannt. Der Dialog trennt Melde-, Änderungs- und Prüfzeit. UTC und Zeitoffsets werden als Zeitpunkte verglichen, nicht als lokale Uhrzeiten; SSE-Aktualität verwendet die monotone Empfangszeit des Browsers.
+
+„Übriges Haus“ braucht aktuelle Wechselrichter-/Netzdaten und alle drei Teilverbräuche (Wärmepumpe, Carport, Anbau). Ist eine Größe fehlend, veraltet oder widersprüchlich, bleibt die Zahl leer und der Detaildialog nennt die Ursache. Es werden keine fehlenden Messwerte durch Null ersetzt.
 
 ## Abnahme / Lizenz
 

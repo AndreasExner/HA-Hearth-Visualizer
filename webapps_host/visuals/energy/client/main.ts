@@ -1,4 +1,5 @@
 import './style.css';
+import { hostUrls, streamIsOld } from '../../../shared/client/host';
 import { METRIC_INFO, STATUS_LABELS, currentWatts, metricFor, parseSnapshot } from './types';
 import type { EnergySnapshot, HostedApp, Metric, MetricKey, Session } from './types';
 import type { AnchorKey, EnergyScene, SceneState } from './scene';
@@ -7,8 +8,7 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Dashboard mount not found');
 
 // Four levels above /apps/energy/r/<version>/index.html, retaining Ingress.
-const hostBase = new URL('../../../../', location.href);
-const api = (path: string): URL => new URL(`api/${path}`, hostBase);
+const { base: hostBase, visualId, api } = hostUrls();
 const keys = Object.keys(METRIC_INFO) as MetricKey[];
 // iframe dimensions, not the iPad's physical display resolution, drive layout.
 const embedded = new URLSearchParams(location.search).get('view') === 'embedded' || window.self !== window.top;
@@ -55,7 +55,7 @@ app.innerHTML = `
   <main class="dashboard" id="dashboard" aria-label="Energieübersicht Zuhause">
     <header class="page-header">
       <div class="brand-mark">${icon('home')}</div>
-      <div class="heading"><div class="eyebrow">ZUHAUSE <span>/</span> ENERGIE</div><h1>Alles im Fluss<span>.</span></h1></div>
+      <div class="heading"><div class="eyebrow">ZUHAUSE <span>/</span> ENERGIE</div><h1>Übersicht Energie und PV</h1></div>
       <div class="header-meta">
         <div class="connection-row"><span class="mode-badge" id="mode-badge">Lädt</span><span class="connection-badge" id="connection-badge"><i></i><span>Verbindung wird hergestellt</span></span></div>
         <div class="header-subline"><span class="readonly">${icon('lock')}Nur Anzeige</span><time id="updated-at">Noch kein Snapshot</time></div>
@@ -71,8 +71,7 @@ app.innerHTML = `
     </section>
 
     <div class="workspace">
-      <section class="scene-card" aria-labelledby="scene-title">
-        <div class="scene-heading"><div><span class="eyebrow">DEIN ENERGIESYSTEM</span><h2 id="scene-title">Ein Zuhause. Ein gemeinsamer Bus.</h2></div><span class="scene-dimension">ISOMETRISCH / 3D</span></div>
+      <section class="scene-card" aria-label="3D-Energiesystem">
         <div class="scene-stage" id="scene-stage">
           <div class="scene-atmosphere" aria-hidden="true"></div>
           <svg class="leader-layer" id="leader-layer" aria-hidden="true">${(['pv', 'batteryPower', 'grid', 'heatPump', 'wallboxCarport', 'wallboxAnbau'] as AnchorKey[]).map((key) => `<path data-leader="${key}"/><circle data-dot="${key}" r="3"/>`).join('')}</svg>
@@ -160,7 +159,7 @@ let transportOnline = false;
 let connecting = true;
 let invalidPayload = false;
 let timedOut = false;
-let receivedAt = 0;
+let receivedAt: number | null = null;
 let selected: MetricKey | null = null;
 let destroyed = false;
 let sessionPending = false;
@@ -183,8 +182,7 @@ const dateFormatter = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', ti
 const online = (): boolean => transportOnline && !timedOut && !invalidPayload && snapshot?.connection === 'connected';
 
 function snapshotIsOld(): boolean {
-  return !!snapshot && !!receivedAt
-    && Math.max(Date.now() - receivedAt, Date.now() - Date.parse(snapshot.generatedAt)) > 90_000;
+  return !!snapshot && streamIsOld(receivedAt);
 }
 
 function originalValue(value: number | null): string {
@@ -357,9 +355,22 @@ function renderDetail(key: MetricKey): void {
       ? STATUS_LABELS[sourceMetric.status as keyof typeof STATUS_LABELS] : sourceMetric.status;
     // Source values are not unit-converted: original value and unit remain inspectable.
     details.textContent = `${originalValue(sourceMetric.value)} ${sourceMetric.unit} · ${sourceStatus}${!online() ? ' · Snapshot veraltet' : ''}`;
-    const time = document.createElement('p'); time.className = 'source-timestamp';
-    time.textContent = sourceMetric.reportedAt ? `Gemeldet: ${dateFormatter.format(new Date(sourceMetric.reportedAt))}` : 'Gemeldet: Zeitpunkt unbekannt';
-    item.append(name, entity, details, time);
+    item.append(name, entity, details);
+    for (const [label, timestamp] of [
+      ['In HA gemeldet', sourceMetric.reportedAt],
+      ['HA-Zustand geprüft', sourceMetric.verifiedAt],
+      ['Wert/Attribute geändert', sourceMetric.updatedAt],
+    ]) {
+      if (!timestamp) continue;
+      const time = document.createElement('p'); time.className = 'source-timestamp';
+      time.textContent = `${label}: ${dateFormatter.format(new Date(timestamp))}`;
+      item.append(time);
+    }
+    if (sourceMetric.freshnessBasis === 'verified') {
+      const info = document.createElement('p'); info.className = 'source-timestamp';
+      info.textContent = 'Aktualität: bestätigter HA-Zustand. Die API liefert keine Meldezeit; der Gerätemesszeitpunkt ist unbekannt.';
+      item.append(info);
+    }
     sources.append(item);
   }
   const notes = element('detail-notes');
@@ -393,7 +404,7 @@ function showLogin(message = ''): void {
   connecting = false;
   snapshot = null; // Do not expose cached authenticated data after access is revoked.
   session = null;
-  receivedAt = 0;
+  receivedAt = null;
   invalidPayload = timedOut = false;
   detailDialog.close();
   for (const id of ['detail-reading', 'detail-badges', 'detail-note', 'detail-server-note', 'detail-raw', 'detail-time', 'detail-connection', 'detail-sources', 'detail-notes']) element(id).replaceChildren();
@@ -413,7 +424,7 @@ function startStream(): void {
   connecting = true;
   invalidPayload = timedOut = false;
   render();
-  const stream = new EventSource(api('apps/energy/events'), { withCredentials: true });
+  const stream = new EventSource(api(`apps/${visualId}/events`), { withCredentials: true });
   source = stream;
   stream.addEventListener('open', () => {
     if (source !== stream) return;
@@ -435,7 +446,7 @@ function startStream(): void {
     // A data-source auth error is not a failed host cookie session. Only the
     // session endpoint / access-denied event asks for local reauthentication.
     snapshot = parsed;
-    receivedAt = Date.now();
+    receivedAt = performance.now();
     invalidPayload = false;
     timedOut = snapshotIsOld();
     transportOnline = true;
@@ -559,7 +570,7 @@ async function loadApps(): Promise<void> {
       link.textContent = entry.name;
       const version = document.createElement('small'); version.textContent = typeof entry.version === 'string' ? entry.version : '';
       link.append(version);
-      if (entry.id === 'energy') { link.setAttribute('aria-current', 'page'); link.className = 'current-app'; }
+      if (entry.id === visualId) { link.setAttribute('aria-current', 'page'); link.className = 'current-app'; }
       list.append(link);
     }
     if (!list.childElementCount) list.textContent = 'Keine weiteren Apps verfügbar.';
@@ -673,12 +684,12 @@ document.addEventListener('keydown', (event) => {
 
 // Snapshot freshness is independent of rendering FPS; no polling of HA or values.
 const freshnessTimer = window.setInterval(() => {
-  if (!receivedAt || !snapshot || document.hidden) return;
+  if (receivedAt === null || !snapshot || document.hidden) return;
   const stale = snapshotIsOld();
   if (stale !== timedOut) { timedOut = stale; render(); }
 }, 15_000);
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && snapshot && receivedAt) {
+  if (!document.hidden && snapshot && receivedAt !== null) {
     timedOut = snapshotIsOld();
     render();
   }
