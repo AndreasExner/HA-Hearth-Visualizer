@@ -8,6 +8,7 @@ import { demoStates } from './demo.mjs';
 import { initializeData } from './bootstrap.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const { version: hostVersion } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
 const options = process.env.HA_OPTIONS_PATH ? JSON.parse(await readFile(process.env.HA_OPTIONS_PATH, 'utf8')) : {};
 const demo = process.argv.includes('--demo');
 if (demo && process.env.SUPERVISOR_TOKEN) throw new Error('Demo-Modus auf HA ist gesperrt');
@@ -23,7 +24,7 @@ const notify = () => { for (const send of listeners) send(); };
 const broadcast = setInterval(notify, 2000);
 const password = process.env.VIEWER_PASSWORD ?? options.viewer_password ?? '';
 const allowedFrameOrigins = options.allowed_frame_origins ?? ['http://192.168.66.20:8099', 'http://192.168.66.20:8123'];
-const common = { dataDir, getSnapshot: snapshot, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, password, demo, allowedFrameOrigins };
+const common = { dataDir, getSnapshot: snapshot, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, password, demo, allowedFrameOrigins, hostVersion };
 const servers = [];
 if (process.env.SUPERVISOR_TOKEN) {
   servers.push(createApplication({ ...common, ingress: true }).listen(8099, '0.0.0.0'));
@@ -37,7 +38,7 @@ if (!demo) {
   if (!url) throw new Error('HA_WS_URL fehlt');
   stopHa = connectHomeAssistant({ url, token, entityIds: mappingEntities(mapping), onStates: data => { states = data; }, onStatus: status => { connection = status; notify(); } });
 }
-console.log(`Webapps Host läuft (${demo ? 'DEMO – keine HA-Verbindung' : 'Live – nur lesend'}).`);
+console.log(`Webapps Host ${hostVersion} läuft (${demo ? 'DEMO – keine HA-Verbindung' : 'Live – nur lesend'}).`);
 let stopping = false;
 function shutdown() { if (stopping) return; stopping = true; clearInterval(broadcast); stopHa(); for (const server of servers) { server.close(); server.closeAllConnections(); } }
 process.on('SIGTERM', shutdown); process.on('SIGINT', shutdown);

@@ -6,7 +6,7 @@ import { loadRegistry, SAFE_ID, SAFE_VERSION } from './releases.mjs';
 
 function equal(a, b) { return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest()); }
 function cookie(req) { return /(?:^|;\s*)ha_webapps_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1]; }
-export function createApplication({ dataDir, getSnapshot, subscribe, password = '', demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [] }) {
+export function createApplication({ dataDir, getSnapshot, subscribe, password = '', demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
   if (!ingress && !demo && password.length < 16) throw new Error('LAN-Zugang benötigt ein Passwort mit mindestens 16 Zeichen');
   const app = express(), sessions = new Map(), attempts = new Map();
   app.disable('x-powered-by');
@@ -15,6 +15,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, password = 
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Webapps-Version', hostVersion);
     const origins = allowedFrameOrigins.filter(origin => /^https?:\/\/[a-zA-Z0-9.:-]+$/.test(origin));
     res.setHeader('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self' ${origins.join(' ')}`);
     // Reject foreign write requests. Ingress Origin is HA, LAN origin is own host.
@@ -53,6 +54,10 @@ export function createApplication({ dataDir, getSnapshot, subscribe, password = 
     const apps = await loadRegistry(dataDir);
     res.json(apps.map(({ id, name, version, dataSource }) => ({ id, name, version, dataSource: dataSource ?? (id === 'energy' ? 'energy' : null), url: `apps/${id}/` })));
   });
+  app.get('/api/host', async (_req, res) => {
+    const visuals = await loadRegistry(dataDir);
+    res.json({ hostVersion, visuals: visuals.map(({ id, name, version }) => ({ id, name, version, url: `apps/${id}/` })) });
+  });
   async function datasetFor(id) {
     if (!SAFE_ID.test(id)) return null;
     const visual = (await loadRegistry(dataDir)).find(app => app.id === id);
@@ -87,6 +92,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, password = 
     if (!entry) return res.sendStatus(404);
     // Keep the supported presentation option across the release redirect.
     const view = req.query.view === 'embedded' ? '?view=embedded' : '';
+    res.setHeader('X-Visual-Version', entry.version);
     res.redirect(302, `r/${entry.version}/index.html${view}`);
   });
   // Serve versioned static assets only. JS bundles are trusted first-party code.
@@ -96,6 +102,18 @@ export function createApplication({ dataDir, getSnapshot, subscribe, password = 
     const directory = path.join(dataDir, 'apps', id, 'releases', version);
     let decoded; try { decoded = decodeURIComponent(req.path); } catch { return res.sendStatus(400); }
     if (decoded.split(/[\\/]/).some(part => part.startsWith('.')) || decoded.includes('\0')) return res.sendStatus(404);
+    // Browsers, Ingress and bookmarks can remember the final /r/<old>/ URL.
+    // Follow the active selection for entry documents, never rewrite assets:
+    // old JS may still be loading modules/CSS while an update happens.
+    if (decoded === '/index.html') {
+      const entry = (await loadRegistry(dataDir)).find(app => app.id === id);
+      if (entry && entry.version !== version && req.query.pin !== '1') {
+        const view = req.query.view === 'embedded' ? '?view=embedded' : '';
+        res.setHeader('X-Visual-Version', entry.version);
+        return res.redirect(302, `../${entry.version}/index.html${view}`);
+      }
+      res.setHeader('X-Visual-Version', version);
+    }
     try {
       const root = await realpath(directory), asset = await realpath(path.join(root, decoded));
       if (!asset.startsWith(root + path.sep)) return res.sendStatus(403);

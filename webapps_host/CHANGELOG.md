@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.1.3
+
+- Nach Updates weiterverwendete alte Release-Einstiegsseiten folgen beim Reload automatisch dem aktiven Visual, auch über Ingress.
+- Alte JS-/CSS-Assets bleiben immutable; eigener aktiver Release und Rollback werden respektiert.
+- Bewusste alte Oberflächenvorschau mit `?pin=1`; normale Links immer über `apps/<id>/`.
+- Host-/Visual-Versionen getrennt diagnostizierbar über geschützte API, Startlog und Antwortheader.
+- Regressionstests für LAN/Ingress, eingebettete Links, eigene Visuals, Assets und Rollback.
+
 ## 0.1.2
 
 - Unveränderte HA-Messwerte (z. B. 0 W am Abend) nicht mehr allein wegen alter Änderungszeit fälschlich veraltet: periodischer read-only HA-Abgleich.

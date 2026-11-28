@@ -24,6 +24,12 @@ HTTP ausschließlich im vertrauenswürdigen LAN verwenden; HTTPS wird empfohlen.
 - Konfiguration und Releases liegen persistent im App-Konfigurationsordner, im Container `/config`. Alte Assets bleiben für Rollback erhalten. Für separat aktivierte Frontends bleibt der unabhängige Aktualisierungsweg verfügbar.
 - Wechsel von einer früher **lokal kopierten App**: Repository-App ist eine andere HA-App mit eigenem Speicher. Erst sichern; Konfiguration/Releases bei Bedarf bewusst übertragen. Nicht die alte App deinstallieren, bevor die neue funktioniert. Nicht beide auf Host-Port 8100 starten.
 
+### Nach dem Update weiterhin die alte Ansicht?
+
+Für Lesezeichen und Hearth-iframe immer den **stabilen Einstieg** `http://<HA-IP>:8100/apps/energy/` verwenden – nicht die nach dem Öffnen sichtbare Adresse mit `/r/<version>/index.html` kopieren. Auch Ingress kann die zuletzt geöffnete, versionierte Adresse behalten. Ab 0.1.3 leiten alte Einstiegsseiten beim erneuten Aufruf zur **aktiven** Visual-Version weiter. Ein bereits offener Tab muss weiterhin neu geladen werden; es gibt keine erzwungene Navigation während der Nutzung.
+
+Die gebündelten JS-/CSS-Assets alter Versionen bleiben unverändert, damit laufende Seiten und Rollback nicht beschädigt werden. Für eine bewusst versionierte **Oberflächenvorschau** kann an eine konkrete Release-Adresse `?pin=1` angehängt werden; sie verwendet weiterhin den aktuellen Datendienst, keine historischen Messdaten. Ein echter Rollback setzt den aktiven Release-Pointer zurück. Für die Diagnose liefert der angemeldete Host unter `/api/host` App-Version und aktive Visual-Versionen getrennt; HTTP-Header `X-Webapps-Version` und `X-Visual-Version` helfen bei der Pfadprüfung. Keine Deinstallation oder Löschung des Konfigurationsordners nötig.
+
 ## Entwicklung
 
 ### Ein Ordner pro Visual, ein gemeinsamer Host

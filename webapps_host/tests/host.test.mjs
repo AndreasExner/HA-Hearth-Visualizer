@@ -15,11 +15,13 @@ test('LAN API is protected, writes/origin spoofing denied, ingress trusted only 
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     assert.equal((await fetch(base+'/api/apps/energy/snapshot')).status,401);
+    assert.equal((await fetch(base+'/api/host')).status,401);
     assert.equal((await fetch(base+'/api/apps/energy/snapshot',{headers:{'X-Ingress-Path':'/fake','X-Remote-User-Id':'admin'}})).status,401);
     assert.equal((await fetch(base+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Origin:'http://evil.local'},body:JSON.stringify({password:'test-long-password-not-for-production'})})).status,403);
     const login=await fetch(base+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({password:'test-long-password-not-for-production'})});
     assert.equal(login.status,200); const cookie=login.headers.get('set-cookie'); assert.match(cookie,/HttpOnly/i);
     assert.equal((await fetch(base+'/api/apps/energy/snapshot',{headers:{Cookie:cookie}})).status,200);
+    assert.equal((await fetch(base+'/api/host',{headers:{Cookie:cookie}})).status,200);
     assert.equal((await fetch(base+'/api/call_service',{method:'POST',headers:{Origin:base,Cookie:cookie}})).status,404);
   } finally { server.closeAllConnections(); await new Promise(r=>server.close(r)); await rm(root,{recursive:true,force:true}); }
   const restricted=createApplication({dataDir:tmpdir(),ingress:true,getSnapshot:()=>({}),subscribe:()=>()=>{}}).listen(0,'127.0.0.1');
