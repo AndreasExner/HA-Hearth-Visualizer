@@ -137,12 +137,10 @@ app.innerHTML = `
   </dialog>
 
   <dialog class="login-dialog" id="login-dialog" aria-labelledby="login-title" aria-describedby="login-description">
-    <div class="login-symbol">${icon('home')}</div><span class="eyebrow">LOKAL. PRIVAT. ZUHAUSE.</span><h2 id="login-title">Deine Energieübersicht</h2>
-    <p id="login-description">Mit der lokalen Host-Sitzung anmelden. Dieses Dashboard kann ausschließlich Messwerte lesen.</p>
-    <form id="login-form"><label for="host-password">Host-Passwort</label><input id="host-password" name="password" type="password" autocomplete="current-password" required maxlength="1024" aria-describedby="lan-warning login-error"/><button class="primary-button" id="login-submit" type="submit">Übersicht öffnen ${icon('arrow')}</button></form>
-    <p class="lan-warning" id="lan-warning" hidden>${icon('info')}Nur im vertrauenswürdigen LAN; HTTPS empfohlen.</p>
-    <p class="login-error" id="login-error" role="alert"></p><button type="button" class="retry-button" id="retry-session">Sitzung erneut prüfen</button>
-    <p class="login-privacy">Das Passwort wird nicht gespeichert. Die Anmeldung verwendet ein HTTP-only-Sitzungscookie.</p>
+    <div class="login-symbol">${icon('home')}</div><span class="eyebrow">LOKAL. PRIVAT. ZUHAUSE.</span><h2 id="login-title">Kein Zugang für dieses Gerät</h2>
+    <p id="login-description">Dieses Gerät braucht seinen eigenen Zugangs-Link. Ein Home-Assistant-Administrator erstellt ihn in der App <strong>Hearth Visualizer</strong> unter „Zugänge“.</p>
+    <p class="lan-warning" id="lan-warning" hidden>${icon('info')}Der Link ist ein Geheimnis. Nur im vertrauenswürdigen LAN verwenden; HTTPS empfohlen.</p>
+    <p class="login-error" id="login-error" role="alert"></p><button type="button" class="retry-button" id="retry-session">Zugang erneut prüfen</button>
   </dialog>`;
 
 function element<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -463,7 +461,7 @@ function startStream(): void {
     void checkSession(false);
   }, { signal: lifetime.signal });
   stream.addEventListener('access-denied', () => {
-    if (source === stream) showLogin('Zugriff verweigert. Bitte die lokale Host-Sitzung erneuern.');
+    if (stream === source) showLogin('Zugriff verweigert. Der Zugang wurde widerrufen oder ist ungültig.');
   }, { signal: lifetime.signal });
 }
 
@@ -483,19 +481,18 @@ async function checkSession(restart = true): Promise<void> {
   try {
     const response = await requestApi('session');
     if (destroyed || request !== sessionRequest) return;
-    if (response.status === 401 || response.status === 403) { showLogin('Eine lokale Anmeldung ist erforderlich.'); return; }
+    if (response.status === 401 || response.status === 403) { showLogin(''); return; }
     if (!response.ok) throw new Error('Session endpoint unavailable');
     const current = parseSession(await response.json() as unknown);
     if (destroyed || request !== sessionRequest) return;
     if (!current) throw new Error('Invalid session response');
     if (!current.authenticated) {
-      showLogin(current.mode === 'ingress' ? 'Ingress-Zugang nicht authentifiziert. Die Home-Assistant-Sitzung prüfen oder lokal anmelden.' : '');
+      showLogin(current.mode === 'ingress' ? 'Ingress-Zugang nicht authentifiziert. Die Home-Assistant-Sitzung prüfen.' : '');
       return;
     }
     session = current;
     dashboard.inert = false;
     loginDialog.close();
-    element<HTMLInputElement>('host-password').value = '';
     if (restart || !source) startStream();
     void loadApps();
   } catch {
@@ -511,51 +508,10 @@ async function checkSession(restart = true): Promise<void> {
   }
 }
 
-async function login(event: SubmitEvent): Promise<void> {
-  event.preventDefault();
-  if (sessionPending || destroyed) return;
-  const input = element<HTMLInputElement>('host-password');
-  if (!input.value) return;
-  sessionPending = true;
-  ++sessionRequest;
-  const button = element<HTMLButtonElement>('login-submit');
-  button.disabled = true;
-  input.disabled = true;
-  element('login-error').textContent = '';
-  try {
-    // Transient request body only. Never localStorage, URL, logging or a HA token.
-    const request = requestApi('session', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: input.value }),
-    });
-    input.value = '';
-    const response = await request;
-    if (destroyed) return;
-    if (response.status === 401 || response.status === 403) {
-      element('login-error').textContent = 'Anmeldung nicht erfolgreich. Host-Passwort prüfen.';
-    } else if (response.status === 429) {
-      element('login-error').textContent = 'Zu viele Anmeldeversuche. Bitte später erneut versuchen.';
-    } else if (!response.ok) {
-      element('login-error').textContent = 'Der Host konnte die Anmeldung nicht abschließen.';
-    } else {
-      sessionPending = false;
-      await checkSession(); // The cookie, not the POST response, proves the session.
-    }
-  } catch {
-    if (!destroyed) element('login-error').textContent = 'Host nicht erreichbar. Das Passwort wird nicht gespeichert.';
-  } finally {
-    sessionPending = false;
-    input.value = '';
-    input.disabled = false;
-    button.disabled = false;
-    if (loginDialog.open) input.focus();
-  }
-}
-
 async function loadApps(): Promise<void> {
   try {
     const response = await requestApi('apps');
-    if (response.status === 401 || response.status === 403) { showLogin('Die Sitzung ist abgelaufen.'); return; }
+    if (response.status === 401 || response.status === 403) { showLogin('Der Zugang ist nicht mehr gültig.'); return; }
     if (!response.ok) throw new Error('Apps unavailable');
     const data: unknown = await response.json();
     if (destroyed || !session?.authenticated || !Array.isArray(data)) return;
@@ -573,6 +529,12 @@ async function loadApps(): Promise<void> {
       link.append(version);
       if (entry.id === visualId) { link.setAttribute('aria-current', 'page'); link.className = 'current-app'; }
       list.append(link);
+    }
+    if (session.mode === 'ingress' || session.demo) {
+      const manage = document.createElement('a');
+      manage.href = new URL('admin/', hostBase).href;
+      manage.textContent = 'Zugänge verwalten';
+      list.append(manage);
     }
     if (!list.childElementCount) list.textContent = 'Keine weiteren Apps verfügbar.';
   } catch {
@@ -662,7 +624,6 @@ detailDialog.addEventListener('close', () => { selected = null; scene?.select(nu
 detailDialog.addEventListener('click', (event) => { if (event.target === detailDialog) { const box = detailDialog.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) detailDialog.close(); } }, { signal: lifetime.signal });
 element('related-metric').addEventListener('click', () => openDetail('batterySoc'), { signal: lifetime.signal });
 loginDialog.addEventListener('cancel', (event) => event.preventDefault(), { signal: lifetime.signal });
-element('login-form').addEventListener('submit', (event) => { void login(event as SubmitEvent); }, { signal: lifetime.signal });
 element('retry-session').addEventListener('click', () => { void checkSession(); }, { signal: lifetime.signal });
 element('reset-view').addEventListener('click', () => scene?.reset(), { signal: lifetime.signal });
 element('rotate-left').addEventListener('click', () => scene?.rotate(-0.15), { signal: lifetime.signal });

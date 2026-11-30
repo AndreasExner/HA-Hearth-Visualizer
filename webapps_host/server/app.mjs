@@ -1,14 +1,17 @@
 import express from 'express';
-import { randomBytes, timingSafeEqual, createHash } from 'node:crypto';
 import path from 'node:path';
 import { realpath } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
 import { loadRegistry, SAFE_ID, SAFE_VERSION } from './releases.mjs';
+import { ACCESS_COOKIE, COOKIE_SECONDS, AccessError } from './access.mjs';
 
-function equal(a, b) { return timingSafeEqual(createHash('sha256').update(a).digest(), createHash('sha256').update(b).digest()); }
-function cookie(req) { return /(?:^|;\s*)ha_webapps_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie ?? '')?.[1]; }
-export function createApplication({ dataDir, getSnapshot, subscribe, password = '', demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
-  if (!ingress && !demo && password.length < 16) throw new Error('LAN-Zugang benötigt ein Passwort mit mindestens 16 Zeichen');
-  const app = express(), sessions = new Map(), attempts = new Map();
+function cookie(req) { return new RegExp(`(?:^|;\\s*)${ACCESS_COOKIE}=([A-Za-z0-9_.-]{1,120})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1]; }
+// Only entry documents may redeem a token, so a redirect can never leave the host.
+const ENTRY = /^\/(?:apps\/([a-z][a-z0-9-]{0,47})\/(?:r\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\/index\.html)?)?$/;
+
+/** LAN access needs a per-device token; Ingress relies on the Home Assistant login. */
+export function createApplication({ dataDir, getSnapshot, subscribe, access = null, isAdmin = async () => false, demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
+  const app = express(), failures = new Map();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
     if (ingress && req.socket.remoteAddress?.replace('::ffff:', '') !== ingressProxy) return res.sendStatus(403);
@@ -21,61 +24,96 @@ export function createApplication({ dataDir, getSnapshot, subscribe, password = 
     // Reject foreign write requests. Ingress Origin is HA, LAN origin is own host.
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       const origin = req.get('origin');
-      if (!origin || (origin !== `${req.protocol}://${req.get('host')}` && !(ingress && origins.includes(origin)))) return res.sendStatus(403);
+      // Ingress: the Supervisor chain forwards the host the browser used.
+      const forwardedHost = ingress ? req.get('x-forwarded-host') : null;
+      const forwarded = forwardedHost ? `${(req.get('x-forwarded-proto') ?? req.protocol).split(',')[0].trim()}://${forwardedHost}` : null;
+      if (!origin || (origin !== `${req.protocol}://${req.get('host')}` && origin !== forwarded && !(ingress && origins.includes(origin)))) return res.sendStatus(403);
     }
     next();
   });
   app.use(express.json({ limit: '2kb', strict: true }));
-  const auth = req => ingress || demo || (sessions.get(cookie(req)) ?? 0) > Date.now();
+  const identify = req => {
+    if (ingress || demo) return { ok: true };
+    const record = access?.fromCookie(cookie(req));
+    return record ? { ok: true, record } : { ok: false };
+  };
+  const auth = req => identify(req).ok;
+  const mayView = (req, id) => { const { ok, record } = identify(req); return ok && (!record || access.allows(record, id)); };
+
+  // A device link `?access=<token>` becomes a long-lived cookie, then the token leaves the URL.
+  app.use((req, res, next) => {
+    if (req.method !== 'GET' || typeof req.query.access !== 'string' || ingress || demo) return next();
+    const match = ENTRY.exec(req.path);
+    if (!match) return next();
+    const ip = req.socket.remoteAddress, now = Date.now();
+    if (failures.size > 1000) for (const [address, entry] of failures) if (entry.until < now) failures.delete(address);
+    const failed = failures.get(ip) ?? { count: 0, until: now + 60000 };
+    if (failed.until < now) { failed.count = 0; failed.until = now + 60000; }
+    if (failed.count >= 20) return res.sendStatus(429);
+    const record = access?.redeem(req.query.access) ?? null;
+    if (!record) { failed.count++; failures.set(ip, failed); }
+    else if (match[1] && !access.allows(record, match[1])) return res.sendStatus(403);
+    else res.cookie(ACCESS_COOKIE, access.issueCookie(record), { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: COOKIE_SECONDS * 1000, path: '/' });
+    const keep = new URLSearchParams();
+    if (req.query.view === 'embedded') keep.set('view', 'embedded');
+    if (req.query.pin === '1') keep.set('pin', '1');
+    res.redirect(302, `${req.path}${keep.size ? `?${keep}` : ''}`);
+  });
+
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
   app.get('/api/session', (req, res) => res.json({ authenticated: auth(req), mode: ingress ? 'ingress' : 'lan', demo }));
-  app.post('/api/session', (req, res) => {
-    if (ingress || demo) return res.json({ authenticated: true });
-    const ip = req.socket.remoteAddress, now = Date.now();
-    if (attempts.size > 1000) {
-      for (const [address, entry] of attempts) if (entry.until < now) attempts.delete(address);
-      if (attempts.size > 1000 && !attempts.has(ip)) return res.sendStatus(429);
-    }
-    const attempt = attempts.get(ip) ?? { count: 0, until: now + 60000 };
-    if (attempt.until < now) { attempt.count = 0; attempt.until = now + 60000; }
-    attempt.count++; attempts.set(ip, attempt);
-    if (attempt.count > 6) return res.sendStatus(429);
-    if (typeof req.body?.password !== 'string' || !equal(req.body.password, password)) return res.sendStatus(401);
-    const token = randomBytes(32).toString('hex');
-    if (sessions.size > 200) { for (const [id, expires] of sessions) if (expires < now) sessions.delete(id); }
-    if (sessions.size >= 200) return res.sendStatus(503);
-    sessions.set(token, now + 8 * 3600000);
-    res.cookie('ha_webapps_session', token, { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: 8 * 3600000, path: '/' });
-    res.json({ authenticated: true });
-  });
-  app.post('/api/logout', (req, res) => { sessions.delete(cookie(req)); res.clearCookie('ha_webapps_session'); res.sendStatus(204); });
   app.use('/api', (req, res, next) => auth(req) ? next() : res.sendStatus(401));
-  app.get('/api/apps', async (_req, res) => {
-    const apps = await loadRegistry(dataDir);
+
+  if (access && (ingress || demo)) {
+    const adminDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'admin');
+    const requireAdmin = async (req, res, next) => {
+      if (demo) return next();
+      const userId = req.get('x-remote-user-id');
+      try { if (userId && await isAdmin(userId)) return next(); } catch { return res.status(503).json({ error: 'Die Administratorprüfung ist nicht möglich.' }); }
+      res.status(403).json({ error: 'Nur Home-Assistant-Administratoren dürfen Zugänge verwalten.' });
+    };
+    app.get('/admin/', (_req, res) => res.sendFile(path.join(adminDir, 'index.html')));
+    app.get('/admin/admin.js', (_req, res) => res.sendFile(path.join(adminDir, 'admin.js')));
+    app.get('/api/access', requireAdmin, async (_req, res) => {
+      res.json({ tokens: access.list(), visuals: (await loadRegistry(dataDir)).map(({ id, name }) => ({ id, name })) });
+    });
+    app.post('/api/access', requireAdmin, async (req, res) => {
+      const known = new Set((await loadRegistry(dataDir)).map(visual => visual.id));
+      try { res.status(201).json(await access.create({ name: req.body?.name, visuals: req.body?.visuals ?? [], known })); }
+      catch (error) { if (error instanceof AccessError) return res.status(error.status).json({ error: error.message }); throw error; }
+    });
+    app.delete('/api/access/:id', requireAdmin, async (req, res) => res.sendStatus(await access.revoke(req.params.id) ? 204 : 404));
+  }
+
+  app.get('/api/apps', async (req, res) => {
+    const apps = (await loadRegistry(dataDir)).filter(({ id }) => mayView(req, id));
     res.json(apps.map(({ id, name, version, dataSource }) => ({ id, name, version, dataSource: dataSource ?? (id === 'energy' ? 'energy' : null), url: `apps/${id}/` })));
   });
-  app.get('/api/host', async (_req, res) => {
-    const visuals = await loadRegistry(dataDir);
+  app.get('/api/host', async (req, res) => {
+    const visuals = (await loadRegistry(dataDir)).filter(({ id }) => mayView(req, id));
     res.json({ hostVersion, visuals: visuals.map(({ id, name, version }) => ({ id, name, version, url: `apps/${id}/` })) });
   });
-  async function datasetFor(id) {
+  async function datasetFor(req, id) {
     if (!SAFE_ID.test(id)) return null;
     const visual = (await loadRegistry(dataDir)).find(app => app.id === id);
     if (!visual) return null;
+    if (!mayView(req, id)) return 'forbidden';
     const dataSource = visual.dataSource ?? (id === 'energy' ? 'energy' : null);
     // Explicit server contract allowlist. Static visuals need no dataset.
     return dataSource === 'energy' ? dataSource : null;
   }
   app.get('/api/apps/:id/snapshot', async (req, res) => {
-    const dataset = await datasetFor(req.params.id);
+    const dataset = await datasetFor(req, req.params.id);
+    if (dataset === 'forbidden') return res.sendStatus(403);
     return dataset ? res.json(getSnapshot(dataset)) : res.sendStatus(404);
   });
   app.get('/api/apps/:id/events', async (req, res) => {
-    const dataset = await datasetFor(req.params.id);
+    const dataset = await datasetFor(req, req.params.id);
+    if (dataset === 'forbidden') return res.sendStatus(403);
     if (!dataset) return res.sendStatus(404);
     res.setHeader('Content-Type', 'text/event-stream'); res.setHeader('Connection', 'keep-alive'); res.setHeader('X-Accel-Buffering', 'no'); res.flushHeaders();
     function send() {
-      if (!auth(req)) { res.write('event: access-denied\ndata: {}\n\n'); res.end(); return; }
+      if (!mayView(req, req.params.id)) { res.write('event: access-denied\ndata: {}\n\n'); res.end(); return; }
       if (!res.writableEnded) res.write(`event: snapshot\ndata: ${JSON.stringify(getSnapshot(dataset))}\n\n`);
     }
     send(); const stop = subscribe(send); const timer = setInterval(send, 15000);

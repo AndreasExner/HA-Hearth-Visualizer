@@ -6,6 +6,8 @@ import { validateMapping, mappingEntities, buildSnapshot } from './telemetry.mjs
 import { connectHomeAssistant } from './ha.mjs';
 import { demoStates } from './demo.mjs';
 import { initializeData } from './bootstrap.mjs';
+import { openAccessStore } from './access.mjs';
+import { createAdminCheck } from './admin.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const { version: hostVersion } = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
@@ -22,12 +24,13 @@ const listeners = new Set();
 const snapshot = () => buildSnapshot(mapping, demo ? demoStates(mapping) : states, connection, demo ? 'demo' : 'live');
 const notify = () => { for (const send of listeners) send(); };
 const broadcast = setInterval(notify, 2000);
-const password = process.env.VIEWER_PASSWORD ?? options.viewer_password ?? '';
+const access = await openAccessStore(dataDir);
 const allowedFrameOrigins = options.allowed_frame_origins ?? ['http://192.168.66.20:8099', 'http://192.168.66.20:8123'];
-const common = { dataDir, getSnapshot: snapshot, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, password, demo, allowedFrameOrigins, hostVersion };
+const common = { dataDir, getSnapshot: snapshot, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, access, demo, allowedFrameOrigins, hostVersion };
 const servers = [];
 if (process.env.SUPERVISOR_TOKEN) {
-  servers.push(createApplication({ ...common, ingress: true }).listen(8099, '0.0.0.0'));
+  const isAdmin = createAdminCheck({ url: 'ws://supervisor/core/websocket', token: process.env.SUPERVISOR_TOKEN });
+  servers.push(createApplication({ ...common, ingress: true, isAdmin }).listen(8099, '0.0.0.0'));
   servers.push(createApplication(common).listen(8100, '0.0.0.0'));
 } else servers.push(createApplication(common).listen(Number(process.env.PORT ?? 8100), process.env.HOST ?? '127.0.0.1'));
 const token = process.env.SUPERVISOR_TOKEN ?? process.env.HA_TOKEN;

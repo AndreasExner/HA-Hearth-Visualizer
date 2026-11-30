@@ -1,5 +1,5 @@
 name: Hearth Visualizer
-version: "0.1.4"
+version: "0.2.0"
 slug: webapps_host
 description: Mehrere unabhängige Visuals mit gemeinsamem lesenden HA-Datendienst
 url: https://github.com/AndreasExner/HA-Hearth-Visualizer
@@ -19,18 +19,16 @@ panel_admin: true
 ports:
   8100/tcp: null
 ports_description:
-  8100/tcp: Optionaler LAN-Zugang für Hearth (Passwort erforderlich)
+  8100/tcp: Optionaler LAN-Zugang für Hearth (nur mit Geräte-Link)
 map:
   - type: app_config
     read_only: false
 options:
-  viewer_password: ""
   battery_positive: unknown
   allowed_frame_origins:
     - http://192.168.66.20:8099
     - http://192.168.66.20:8123
 schema:
-  viewer_password: password
   battery_positive: list(unknown|charge|discharge)
   allowed_frame_origins:
     - url

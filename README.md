@@ -9,9 +9,11 @@ Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren una
 1. In Home Assistant: **Einstellungen → Apps → App installieren → ⋮ → Repositories**.
 2. `https://github.com/AndreasExner/HA-Hearth-Visualizer` hinzufügen.
 3. **Hearth Visualizer** installieren. Der Supervisor baut das Image auf dem Gerät; kein GitHub-Token/Registry-Login erforderlich. Unterstützt: amd64 und aarch64. GitHub und die Paketquellen müssen während der Installation erreichbar sein.
-4. Vor dem Start in der App-Konfiguration ein **eigenes Viewer-Passwort mit mindestens 16 Zeichen** setzen. Kein HA-Passwort verwenden; niemals in Repository, URL oder Chat eintragen.
-5. `allowed_frame_origins` auf die tatsächlichen Hearth-/HA-Adressen begrenzen. Für Hearth unter Netzwerk den optionalen **8100/tcp-Port auf 8100** setzen. Hearths vorhandenen Port 8099 nicht ändern.
-6. App starten und **Weboberfläche öffnen**. Für die Einbettung zuerst im selben iPad-Browser `http://<HA-IP>:8100/apps/energy/` öffnen und anmelden, anschließend diese URL in einer ausreichend großen Hearth-iframe-Karte verwenden.
+4. `allowed_frame_origins` auf die tatsächlichen Hearth-/HA-Adressen begrenzen. Für Hearth unter Netzwerk den optionalen **8100/tcp-Port auf 8100** setzen. Hearths vorhandenen Port 8099 nicht ändern.
+5. App starten und **Weboberfläche öffnen** (Ingress, nur für HA-Administratoren). Dort im Menü **Zugänge verwalten** wählen, für jedes Anzeigegerät einen Namen vergeben und **Link erstellen**. Der Link mit dem Geräte-Token wird nur einmal angezeigt.
+6. Den Link (`http://<HA-IP>:8100/apps/energy/?access=…&view=embedded`) in der Hearth-iframe-Karte des jeweiligen Geräts eintragen. Beim ersten Aufruf setzt der Host ein 400 Tage gültiges Cookie und entfernt das Token aus der Adresse. Einzelne Geräte lassen sich auf der Zugangsseite sofort widerrufen.
+
+Das Token gibt ausschließlich die Energieanzeige frei (lesend, optional nur ein Visual). Es steht in der Hearth-Konfiguration und ist für jeden einsehbar, der Hearth im LAN öffnen kann. Kein Home-Assistant-Token verwenden. Eine Freigabe nach IP-Adresse gibt es bewusst nicht.
 
 Die App erkennt einen iframe selbstständig. Zielgröße im Hearth-Inhaltsbereich: etwa **620 × 690 CSS-Pixel**. Alle wesentlichen Messwerte bleiben dort ohne interne Hauptseiten-Scrollleiste sichtbar. Details öffnen per Antippen. Zum direkten Testen: `apps/energy/?view=embedded`.
 
@@ -19,7 +21,7 @@ HTTP ausschließlich im vertrauenswürdigen LAN verwenden; HTTPS wird empfohlen.
 
 ## Updates und Daten
 
-- Neue Version im App-Store: Repository neu laden, Sicherung erstellen, **Aktualisieren** wählen. Oberfläche danach neu laden und ggf. erneut anmelden.
+- Neue Version im App-Store: Repository neu laden, Sicherung erstellen, **Aktualisieren** wählen. Oberfläche danach neu laden. Geräte-Zugänge bleiben bei Updates und Neustarts erhalten.
 - Die neue App-Version bringt ihre eigene gebaute Oberfläche mit. Bei Updates werden mitgelieferte Frontends automatisch aktualisiert, solange kein eigenes Release für dieselbe App ausgewählt wurde. Sensorzuordnungen und zusätzliche eigene Frontends bleiben erhalten.
 - Konfiguration und Releases liegen persistent im App-Konfigurationsordner, im Container `/config`. Alte Assets bleiben für Rollback erhalten. Für separat aktivierte Frontends bleibt der unabhängige Aktualisierungsweg verfügbar.
 - Wechsel von einer früher **lokal kopierten App**: Repository-App ist eine andere HA-App mit eigenem Speicher. Erst sichern; Konfiguration/Releases bei Bedarf bewusst übertragen. Nicht die alte App deinstallieren, bevor die neue funktioniert. Nicht beide auf Host-Port 8100 starten.

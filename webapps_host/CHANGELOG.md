@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.2.0
+
+Breaking: Das Viewer-Passwort entfällt (Option `viewer_password` wird entfernt).
+
+- Geräte-Zugänge: pro Anzeigegerät ein eigener lesender Token-Link, optional auf ein Visual beschränkt. Nur SHA-256-Hashes in `/config/access.json`, Anzeige des Tokens einmalig.
+- Einlösen per `?access=` setzt ein signiertes HttpOnly-Cookie (400 Tage) und leitet auf die Adresse ohne Token um. Widerruf wirkt sofort; Neustarts und Updates melden niemanden ab.
+- Neue Ingress-Seite „Zugänge für Anzeigegeräte“ nur für HA-Administratoren (Prüfung über die HA-Benutzerliste, bei Fehlern gesperrt). Erreichbar über das App-Menü „Zugänge verwalten“.
+- Fehlversuche werden pro IP begrenzt; Passwort-Login-Endpunkte entfernt (404).
+- Migration: Zugangsseite öffnen, je Gerät Link erstellen, Link in die Hearth-iframe-Karte eintragen.
+
 ## 0.1.4
 
 - HA kann `last_reported` im JSON-Fragment unveränderter Zustände einfrieren: normaler Zustandsabruf alleine reichte zur Aktualitätskorrektur nicht aus.

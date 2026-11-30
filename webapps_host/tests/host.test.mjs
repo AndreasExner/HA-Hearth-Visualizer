@@ -6,23 +6,43 @@ import path from 'node:path';
 import { createApplication } from '../server/app.mjs';
 import { validateRelease } from '../server/releases.mjs';
 import { initializeData } from '../server/bootstrap.mjs';
+import { openAccessStore } from '../server/access.mjs';
 
-test('LAN API is protected, writes/origin spoofing denied, ingress trusted only by socket', async () => {
+test('LAN API needs a device token cookie; revocation is immediate and ingress is trusted only by socket', async () => {
   const root=await mkdtemp(path.join(tmpdir(),'ha-auth-test-'));
-  await makeRelease(root,'energy','v1'); await registry(root,{energy:'v1'});
-  const app = createApplication({dataDir:root,password:'test-long-password-not-for-production',getSnapshot:()=>({}),subscribe:()=>()=>{}});
+  await makeRelease(root,'energy','v1');await makeRelease(root,'weather','v1','energy');await registry(root,{energy:'v1',weather:'v1'});
+  const access=await openAccessStore(root);
+  const created=await access.create({name:'Wandtablet',visuals:['energy']});
+  const app = createApplication({dataDir:root,access,getSnapshot:()=>({}),subscribe:()=>()=>{}});
   const server = app.listen(0,'127.0.0.1'); await new Promise(r=>server.once('listening',r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     assert.equal((await fetch(base+'/api/apps/energy/snapshot')).status,401);
     assert.equal((await fetch(base+'/api/host')).status,401);
-    assert.equal((await fetch(base+'/api/apps/energy/snapshot',{headers:{'X-Ingress-Path':'/fake','X-Remote-User-Id':'admin'}})).status,401);
-    assert.equal((await fetch(base+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Origin:'http://evil.local'},body:JSON.stringify({password:'test-long-password-not-for-production'})})).status,403);
-    const login=await fetch(base+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Origin:base},body:JSON.stringify({password:'test-long-password-not-for-production'})});
-    assert.equal(login.status,200); const cookie=login.headers.get('set-cookie'); assert.match(cookie,/HttpOnly/i);
+    assert.equal((await fetch(base+'/api/apps/energy/snapshot',{headers:{'X-Ingress-Path':'/fake','X-Remote-User-Id':'a'.repeat(32)}})).status,401);
+    const wrong=await fetch(`${base}/apps/energy/?access=${'a'.repeat(12)}.${'b'.repeat(43)}`,{redirect:'manual'});
+    assert.equal(wrong.status,302);assert.equal(wrong.headers.get('location'),'/apps/energy/');assert.equal(wrong.headers.get('set-cookie'),null);
+    const wrongSecret=await fetch(`${base}/apps/energy/?access=${created.id}.${'b'.repeat(43)}`,{redirect:'manual'});
+    assert.equal(wrongSecret.headers.get('set-cookie'),null);
+    const redeemed=await fetch(`${base}/apps/energy/?access=${created.token}&view=embedded&other=ignored`,{redirect:'manual'});
+    assert.equal(redeemed.status,302);assert.equal(redeemed.headers.get('location'),'/apps/energy/?view=embedded');
+    assert.doesNotMatch(redeemed.headers.get('location'),/access|token/i);assert.equal(redeemed.headers.get('referrer-policy'),'no-referrer');
+    const set=redeemed.headers.get('set-cookie');assert.match(set,/HttpOnly/i);assert.match(set,/SameSite=Lax/i);assert.match(set,/Max-Age=34560000/);
+    const cookie=set.split(';')[0];
     assert.equal((await fetch(base+'/api/apps/energy/snapshot',{headers:{Cookie:cookie}})).status,200);
-    assert.equal((await fetch(base+'/api/host',{headers:{Cookie:cookie}})).status,200);
+    assert.equal((await fetch(base+'/api/apps/weather/snapshot',{headers:{Cookie:cookie}})).status,403);
+    assert.deepEqual((await (await fetch(base+'/api/apps',{headers:{Cookie:cookie}})).json()).map(item=>item.id),['energy']);
+    assert.deepEqual((await (await fetch(base+'/api/host',{headers:{Cookie:cookie}})).json()).visuals.map(item=>item.id),['energy']);
+    assert.equal((await fetch(`${base}/apps/weather/?access=${created.token}`,{redirect:'manual'})).status,403);
+    assert.equal((await fetch(base+'/api/session',{headers:{Cookie:cookie}}).then(r=>r.json())).authenticated,true);
+    assert.equal((await fetch(base+'/api/session',{method:'POST',headers:{'Content-Type':'application/json',Origin:base,Cookie:cookie},body:'{"password":"x"}'})).status,404);
     assert.equal((await fetch(base+'/api/call_service',{method:'POST',headers:{Origin:base,Cookie:cookie}})).status,404);
+    assert.equal((await fetch(base+'/api/access',{headers:{Cookie:cookie}})).status,404);
+    const redirectAttempt=await fetch(`${base}//evil.example/?access=${created.token}`,{redirect:'manual'});
+    assert.equal(redirectAttempt.headers.get('location'),null);assert.equal(redirectAttempt.headers.get('set-cookie'),null);
+    await access.revoke(created.id);
+    assert.equal((await fetch(base+'/api/apps/energy/snapshot',{headers:{Cookie:cookie}})).status,401);
+    assert.equal((await fetch(`${base}/apps/energy/?access=${created.token}`,{redirect:'manual'})).headers.get('set-cookie'),null);
   } finally { server.closeAllConnections(); await new Promise(r=>server.close(r)); await rm(root,{recursive:true,force:true}); }
   const restricted=createApplication({dataDir:tmpdir(),ingress:true,getSnapshot:()=>({}),subscribe:()=>()=>{}}).listen(0,'127.0.0.1');
   await new Promise(r=>restricted.once('listening',r));

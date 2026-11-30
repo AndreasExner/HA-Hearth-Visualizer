@@ -31,7 +31,7 @@ Aktuell wird das Energie-3D-Visual ausgeliefert. Zweites Visual, Release-Matrix 
 
 Node.js >=22. Nach Installation der npm-Abhängigkeiten: `npm run build`, `npm test`, anschließend `npm run dev`. Die lokale Vorschau läuft unter http://127.0.0.1:8100/ und zeigt **klar gekennzeichnete Beispieldaten**, ohne HA-Verbindung. `npm run release -- --activate-local` aktiviert nach erneutem Build die neue Version für die vorhandene lokale Demo.
 
-Produktionsdaten werden bei Ausfällen niemals durch Demo-Daten ersetzt. Lokaler Live-Modus braucht `HA_WS_URL`, `HA_TOKEN` und ein separates `VIEWER_PASSWORD` in der Prozessumgebung. Keine Tokens in Frontend, Git, URLs oder Chat schreiben. Im HA-App-Betrieb liefert der Supervisor die interne API-Zugangsinformation.
+Produktionsdaten werden bei Ausfällen niemals durch Demo-Daten ersetzt. Lokaler Live-Modus braucht `HA_WS_URL`, `HA_TOKEN` und für Geräte-Zugänge ein beschreibbares Datenverzeichnis (`DATA_DIR`, Datei `access.json`). Keine Tokens in Frontend, Git, URLs oder Chat schreiben. Im HA-App-Betrieb liefert der Supervisor die interne API-Zugangsinformation.
 
 ## Sensoren und Messgrenzen
 
@@ -47,14 +47,16 @@ Produktionsdaten werden bei Ausfällen niemals durch Demo-Daten ersetzt. Lokaler
 
 1. Home Assistant: **Einstellungen → Apps → App installieren → ⋮ → Repositories**. `https://github.com/AndreasExner/HA-Hearth-Visualizer` hinzufügen.
 2. **Hearth Visualizer** installieren. Das Image wird auf dem Gerät aus dem Repository gebaut; gebautes Frontend und Lockfile sind bereits enthalten. Kein Registrykonto, GitHub-Token oder manuelles Kopieren notwendig. Installation braucht Internetzugriff auf GitHub, Containerbasis und npm-Pakete, danach werden die Browserassets lokal ausgeliefert.
-3. Vor dem Start in App-Optionen ein neues `viewer_password` mit mindestens **16 Zeichen** setzen. Das Passwort ausschließlich direkt im HA-UI eingeben. Die App verwendet einen eigenen Login, kein HA-Admin-Passwort.
+3. Es gibt kein Passwort mehr. Zugang erhält jedes Anzeigegerät über einen eigenen Geräte-Token-Link (siehe Schritt 6).
 4. `allowed_frame_origins` auf die tatsächlich verwendeten HA-/Hearth-Adressen begrenzen. Default sind die vorhandenen LAN-Adressen. Keine Wildcards.
 5. Starten. Ingress im HA-Interface ist auf dem internen Port 8099 nur für den tatsächlichen Supervisor zugänglich. Optional LAN-Port **8100/tcp → 8100** aktivieren. Nicht Hearths Host-Port 8099 überschreiben.
-6. Direkte URL: http://192.168.66.20:8100/apps/energy/ . Einmal in demselben Browser/auf dem iPad beim Host anmelden. Danach in Hearth per iframe einbetten. Kein Passwort im iframe-Link. HTTP transportiert Zugangsdaten unverschlüsselt: nur vertrauenswürdiges LAN, HTTPS für produktive Zugangsdaten empfohlen. Ist Hearth HTTPS, muss auch dieser Host über HTTPS erreichbar sein (Mixed Content). Reverse Proxy/TLS nicht automatisch mit eingerichtet.
+6. **Zugänge:** App über Ingress öffnen (nur HA-Administratoren, geprüft über die HA-Benutzerliste), Menü **Zugänge verwalten**. Pro Gerät einen Namen vergeben, optional auf ein Visual beschränken und **Link erstellen**. Der Link `http://192.168.66.20:8100/apps/energy/?access=<Token>&view=embedded` wird nur einmal angezeigt und kommt in die Hearth-iframe-Karte des Geräts. Beim ersten Aufruf setzt der Host ein HttpOnly-Cookie (400 Tage) und leitet auf die Adresse ohne Token um. Widerruf wirkt sofort. Gespeichert werden nur SHA-256-Hashes in `/config/access.json`; Neustarts und Updates beenden keine Zugänge.
+
+**Sicherheitshinweis Token:** Der Link steht in der Hearth-Konfiguration und ist für jeden lesbar, der Hearth im LAN öffnen kann. Das Token erlaubt nur die lesende Energieanzeige, keine HA-Aktionen und keine Verwaltung. Keine Home-Assistant-Long-Lived-Tokens in URLs verwenden. IP-/MAC-basierte Freigaben gibt es nicht (rotierende MAC, leicht zu fälschen). HTTP transportiert Tokens unverschlüsselt: nur vertrauenswürdiges LAN, HTTPS empfohlen. Ist Hearth HTTPS, muss auch dieser Host über HTTPS erreichbar sein (Mixed Content). Reverse Proxy/TLS nicht automatisch mit eingerichtet.
 
 HA-App hat `homeassistant_api: true`: der **serverseitige** Supervisorzugang hat technisch Adminrechte. Der implementierte Browserzugang bietet ausschließlich freigegebene Messwerte, keinerlei HA-Commands. Der Credential bleibt intern. Alle installierten Webapps sind vertrauenswürdiger eigener Code und teilen sich eine Origin/Sitzung; dies ist keine Sandbox für fremde Plugins.
 
-**App-Store-Updates:** Neue Versionen werden über das Repository angeboten. Vor Aktualisierung sichern; anschließend App aktualisieren, Seite neu laden und ggf. erneut anmelden. Die App installiert mitgelieferte Releases vollständig und aktualisiert ihren aktiven Pointer nur, wenn er noch auf das vorherige mitgelieferte Release zeigt. Individuell aktivierte Frontends, weitere Apps und die eigene Sensorzuordnung bleiben erhalten. Fehlende Update-Baseline bei älteren manuell kopierten Installationen führt vorsichtshalber nicht zum Überschreiben der aktiven Oberfläche.
+**App-Store-Updates:** Neue Versionen werden über das Repository angeboten. Vor Aktualisierung sichern; anschließend App aktualisieren, Seite neu laden. Die App installiert mitgelieferte Releases vollständig und aktualisiert ihren aktiven Pointer nur, wenn er noch auf das vorherige mitgelieferte Release zeigt. Individuell aktivierte Frontends, weitere Apps und die eigene Sensorzuordnung bleiben erhalten. Fehlende Update-Baseline bei älteren manuell kopierten Installationen führt vorsichtshalber nicht zum Überschreiben der aktiven Oberfläche.
 
 **Stabile Navigation:** In Hearth, Lesezeichen und gespeicherten Links ausschließlich `apps/<id>/` verwenden. Der Browser zeigt nach Weiterleitung intern eine versionierte Adresse. Ingress/offene Tabs können diese behalten. Seit 0.1.3 folgt auch eine alte `r/<version>/index.html` beim erneuten Aufruf der aktiven Registry-Auswahl; nur die Einstiegseite wird umgeleitet, niemals ihre immutable JS-/CSS-Assets. `view=embedded` und Ingress-Präfix bleiben erhalten. Ein offener Tab braucht nach Update weiterhin Reload. Eigenes aktiviertes Visual und Rollback bleiben maßgeblich – nicht einfach die höchste Versionsnummer.
 
@@ -76,7 +78,7 @@ Kein öffentlicher ZIP-Uploader im MVP: verhindert Archiv-Pfadtraversal und brei
 
 **Neue Webapps:** weitere IDs/Releases in `active.json` eintragen, ohne Host-Neubuild. Alle können im MVP auf denselben geschützten Energie-Datendienst zugreifen. Zusätzliche fachliche Daten-APIs brauchen eine bewusste Host-Erweiterung; nicht beliebige HA-Entity-Abfragen freischalten. **Rollback:** Pointer auf die erhaltene vorherige Version setzen und Browser neu laden. Die API-Versionsnummer muss zum Frontend passen.
 
-App-Konfiguration/Releases liegen persistent in `/config`, werden in HA-App-Backups einbezogen. Viewer-Sitzungen liegen ausschließlich im RAM; Dienstneustart verlangt erneut Login. `health` misst Dienstverfügbarkeit, nicht HA-Konnektivität; letztere ist in jedem Snapshot sichtbar.
+App-Konfiguration/Releases liegen persistent in `/config`, werden in HA-App-Backups einbezogen. Geräte-Zugänge (`access.json`, nur Hashes plus Cookie-Signaturschlüssel) liegen ebenfalls dort; Neustarts verlangen keinen neuen Login. `health` misst Dienstverfügbarkeit, nicht HA-Konnektivität; letztere ist in jedem Snapshot sichtbar.
 
 ### iPad / iframe-Sitzung
 
@@ -84,7 +86,7 @@ Die App erkennt einen iframe automatisch und verwendet dort einen eigenen **Embe
 
 Embedded-Modus auch außerhalb eines iframe erzwingen: `apps/energy/?view=embedded`. Normale Einbettung braucht den Parameter nicht. Die Anzeige richtet sich nach der **inneren iframe-Größe**, nicht der physischen iPad-Auflösung oder dem Zoom der umgebenden Hearth-Seite. In Hearth eine ausreichend hohe/breite iframe-Karte verwenden; ein zu kleines Rechteck kann die App nicht vergrößern. Dafür ist kein Hearth-Build nötig.
 
-Für Hearth und den Host möglichst **denselben Hostnamen und dasselbe Schema** benutzen, z. B. `http://192.168.66.20:8099` und `http://192.168.66.20:8100`. Verschiedene Ports sind verschiedene Origins, aber hierbei dieselbe Site. Der iframe ruft seine eigene Host-API auf, nicht die Hearth-API. Drittanbieter-Cookie-Sperren werden nicht durch Polling umgangen: bei unterschiedlichen Hostnamen/Schemas eine gemeinsame HTTPS-Site hinter einem lokalen Reverse Proxy einrichten. Login zuerst im direkten Host-Tab testen und danach im iframe. Echte Safari-Sitzung muss noch auf dem Gerät geprüft werden.
+Für Hearth und den Host möglichst **denselben Hostnamen und dasselbe Schema** benutzen, z. B. `http://192.168.66.20:8099` und `http://192.168.66.20:8100`. Verschiedene Ports sind verschiedene Origins, aber hierbei dieselbe Site. Der iframe ruft seine eigene Host-API auf, nicht die Hearth-API. Drittanbieter-Cookie-Sperren werden nicht durch Polling umgangen: bei unterschiedlichen Hostnamen/Schemas eine gemeinsame HTTPS-Site hinter einem lokalen Reverse Proxy einrichten. Den Geräte-Link zuerst im direkten Host-Tab testen und danach im iframe. Echte Safari-Sitzung muss noch auf dem Gerät geprüft werden.
 
 ### Zeitstempel und Aktualitätsbewertung
 

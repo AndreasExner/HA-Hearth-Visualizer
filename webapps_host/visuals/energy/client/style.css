@@ -258,17 +258,10 @@ dialog::backdrop { background: #1b38234d; }
 .login-dialog .eyebrow { color: #88977b; font-size: 8px; }
 .login-dialog h2 { margin-top: 7px; font-size: 25px; letter-spacing: -0.055em; font-weight: 650; }
 .login-dialog > p:first-of-type { font-size: 12px; line-height: 1.65; color: #7e8c72; margin-top: 12px; }
-#login-form { margin-top: 22px; text-align: left; }
-#login-form label { display: block; margin-bottom: 7px; font-size: 11px; color: #5c7352; }
-#host-password { width: 100%; border: 1px solid #dbe4cf; background: #f7f9ef; color: var(--ink); padding: 12px; border-radius: 9px; min-height: 44px; font-size: 16px; }
-.primary-button { width: 100%; min-height: 44px; background: var(--teal); color: #f6f8e9; border: 1px solid #16554b; border-radius: 9px; display: flex; justify-content: center; align-items: center; gap: 9px; margin-top: 12px; padding: 12px; font-size: 12px; }
-.primary-button:hover:not(:disabled) { background: #1a6c5d; }
-.primary-button svg { width: 15px; height: 15px; }
 .lan-warning { display: flex; align-items: flex-start; gap: 6px; text-align: left; color: #9b7d4c; background: #f5efd9; border-radius: 8px; padding: 9px 10px; font-size: 10px; line-height: 1.55; margin-top: 13px; }
 .lan-warning svg { width: 13px; height: 13px; margin-top: 1px; }
 .login-error { min-height: 15px; color: #a16c4d; font-size: 11px; line-height: 1.55; margin: 12px 0 3px; }
 .retry-button { color: #6c865e; text-decoration: underline; text-underline-offset: 3px; border: 0; background: transparent; font-size: 11px; padding: 8px; }
-.login-privacy { color: #919d84; font-size: 9px; line-height: 1.5; margin-top: 16px; }
 
 @media (min-width: 1200px) {
   .dashboard { padding: 24px 30px 18px; gap: 13px; }
