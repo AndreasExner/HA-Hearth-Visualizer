@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "apps": {
-    "energy": "0.5.2-c23d8abf778b",
-    "weather": "0.5.2-8edf9605ff5a"
+    "energy": "0.6.0-66b988d912c3",
+    "weather": "0.6.0-4bb640c766cf"
   }
 }

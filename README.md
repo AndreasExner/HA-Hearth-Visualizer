@@ -1,6 +1,6 @@
 # HA Hearth Visualizer
 
-Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren unabhängigen Visuals**. Das erste Visual ist die 3D-Übersicht „Energie und PV“: Haus, PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkte. Das zweite ist eine Wetteransicht: 3D-Szene mit Carport, Wetterstation und Windsack (er folgt der Windgeschwindigkeit), daneben Kompassrose und Windstärke, darunter Karten mit 24-Stunden-Verlauf der Temperatur. Jedes Visual hat seine eigene URL und lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
+Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren unabhängigen Visuals**. Das erste Visual ist die 3D-Übersicht „Energie und PV“: Haus, PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkte. Das zweite ist eine Wetteransicht: 3D-Szene mit Carport, Wetterstation und Windsack (er folgt der Windgeschwindigkeit), daneben Kompassrose und Windstärke, darunter Karten mit den Messwerten. Zu jedem sinnvollen Messwert gibt es im Detaildialog einen 24-Stunden-Verlauf (beide Visuals). Jedes Visual hat seine eigene URL und lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
 
 [![Repository zu Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAndreasExner%2FHA-Hearth-Visualizer)
 
@@ -37,7 +37,7 @@ Die gebündelten JS-/CSS-Assets alter Versionen bleiben unverändert, damit lauf
 ### Ein Ordner pro Visual, ein gemeinsamer Host
 
 - [webapps_host/visuals/energy](webapps_host/visuals/energy): vollständige Energie-Oberfläche mit eigenem Client und Visual-Definition.
-- [webapps_host/visuals/weather](webapps_host/visuals/weather): Wetteransicht (3D-Szene mit Windsack, Kompassrose und Windstärke, Temperatur mit 24-h-Verlauf, Luft, Regen, Sonne, Terrasse).
+- [webapps_host/visuals/weather](webapps_host/visuals/weather): Wetteransicht (3D-Szene mit Windsack, Kompassrose und Windstärke, Temperatur, Luft, Regen, Sonne, Terrasse; 24-h-Verlauf im Detaildialog).
 - [webapps_host/shared/client](webapps_host/shared/client): gemeinsame Browser-Helfer für Host-URLs, Transport (Sitzung, Stream, Aktualität), Snapshot-Parser und das Basis-Layout.
 - [webapps_host/server](webapps_host/server): eine HA-Verbindung, Authentifizierung, statische Auslieferung und explizite read-only Datendienste unter `server/datasets/`.
 - [webapps_host/config](webapps_host/config): **je eine Sensorzuordnung pro Datendienst** (`energy.json`, `weather.json`), nicht eine Kopie pro Visual.

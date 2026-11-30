@@ -14,8 +14,13 @@ export const weather = {
     terraceTemperature: metric('°C', 'Terrasse · Temperatur'), terraceHumidity: metric('%', 'Terrasse · Luftfeuchte'),
   },
   settings: {},
-  // Metrics that offer a 24 h curve; the host reads them from HA history, read-only.
-  history: { temperature: 1.6 },
+  // Measurements with a 24 h curve (amplitude only shapes the demo curve); the daily rain total has none.
+  history: {
+    temperature: { amplitude: 1.6 }, feelsLike: { amplitude: 1.8 }, dewPoint: { amplitude: 1 }, humidity: { amplitude: 8 }, pressure: { amplitude: 1.4 },
+    windSpeed: { amplitude: 5 }, windGust: { amplitude: 8 }, windDirection: { amplitude: 40 }, rainRate: { amplitude: 0.3 },
+    solarRadiation: { amplitude: 150 }, solarLux: { amplitude: 12000 }, uvIndex: { amplitude: 1 },
+    terraceTemperature: { amplitude: 1.8 }, terraceHumidity: { amplitude: 8 },
+  },
   demo: {
     temperature: 14.2, feelsLike: 12.8, dewPoint: 9.1, humidity: 72, pressure: 1016.4,
     windSpeed: 14, windGust: 27, windDirection: 225, rainRate: 0.4, rainDaily: 2.8,

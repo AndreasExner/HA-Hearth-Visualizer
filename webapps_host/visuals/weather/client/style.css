@@ -38,13 +38,6 @@
 .row.primary + .row { border-top: 1px solid #eceee3; }
 .row .metric-quality { flex-basis: 100%; margin-top: 0; }
 
-.chart { margin-top: 6px; }
-.chart svg { display: block; width: 100%; height: 56px; overflow: visible; }
-.chart .line { fill: none; stroke: #155f55; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.chart .area { fill: #155f5514; stroke: none; }
-.chart-axis { display: flex; justify-content: space-between; gap: 6px; font-size: 9px; color: #8a947f; margin-top: 3px; }
-.chart-range { color: #5d7056; font-variant-numeric: tabular-nums; }
-
 .rose { width: 104px; height: 104px; flex: 0 0 auto; fill: none; stroke: #c5cbb9; stroke-width: 1; }
 .rose text { fill: #8d9684; stroke: none; font-size: 7px; text-anchor: middle; dominant-baseline: central; }
 .rose .north { fill: #52774d; font-weight: 700; }

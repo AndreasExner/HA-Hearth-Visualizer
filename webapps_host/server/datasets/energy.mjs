@@ -15,6 +15,14 @@ export const energy = {
     batteryPositive: { label: 'Speicherleistung: positiver Wert bedeutet', options: { unknown: 'Unbekannt (keine Richtung anzeigen)', charge: 'Laden', discharge: 'Entladen' } },
     gridPositive: { label: 'Netzleistung: positiver Wert bedeutet', options: { export: 'Einspeisung', import: 'Netzbezug' } },
   },
+  // Daily totals and peaks have no curve. The house total is derived like in the snapshot: inverter AC minus net export.
+  history: {
+    pv: { amplitude: 2200 }, inverter: { amplitude: 1500 }, grid: { amplitude: 600 }, batterySoc: { amplitude: 12 }, batteryPower: { amplitude: 900 },
+    heatPump: { amplitude: 600 }, wallboxCarport: { amplitude: 500 }, wallboxAnbau: { amplitude: 0 },
+    houseTotal: { amplitude: 0, from: ['inverter', 'grid'], derive: ([inverter, grid]) => { const total = inverter - grid; return total >= -100 ? Math.max(0, total) : null; } },
+  },
+  /** Same sign handling as the snapshot, so a curve and the number next to it agree. */
+  historyFactor: (mapping, key) => (key === 'grid' && mapping.gridPositive === 'import') || (key === 'batteryPower' && mapping.batteryPositive === 'discharge') ? -1 : 1,
   demo: { pv: 5800, inverter: 3900, batterySoc: 64, batteryPower: 1700, grid: 250, heatPump: 1350, wallboxCarport: 1100, wallboxAnbau: 0, dailyYield: 18.7, peak: 6800 },
 
   validate(mapping) {

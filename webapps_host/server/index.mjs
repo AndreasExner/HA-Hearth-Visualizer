@@ -7,7 +7,7 @@ import { connectHomeAssistant } from './ha.mjs';
 import { initializeData, seedMappings } from './bootstrap.mjs';
 import { openMappingStore } from './mappings.mjs';
 import { createEntityLister } from './entities.mjs';
-import { createHistoryReader, demoSeries } from './history.mjs';
+import { createHistoryReader, createHistoryService } from './history.mjs';
 import { openAccessStore } from './access.mjs';
 import { createAdminCheck } from './admin.mjs';
 
@@ -34,14 +34,7 @@ const demoExtras = [{ entityId: 'sensor.demo_beispiel_leistung', name: 'Beispiel
 const listEntities = demo
   ? async () => [...Object.keys(DATASETS).flatMap(id => Object.values(demoStates(id, mappings.get(id))).map(state => ({ entityId: state.entity_id, name: state.attributes.friendly_name, unit: state.attributes.unit_of_measurement, state: state.state }))), ...demoExtras]
   : createEntityLister({ url: haUrl, token });
-const readHistory = demo ? null : createHistoryReader({ url: haUrl, token });
-const getHistory = async (dataset, metric) => {
-  const definition = mappings.get(dataset).metrics[metric];
-  const entityId = definition?.entityIds[0];
-  if (!entityId) return { metric, unit: definition?.unit ?? '', points: [] };
-  const points = demo ? demoSeries(DATASETS[dataset].demo[metric], DATASETS[dataset].history[metric]) : await readHistory(entityId, definition.unit);
-  return { metric, unit: definition.unit, points };
-};
+const getHistory = createHistoryService({ datasets: DATASETS, mappings, demo, read: demo ? null : createHistoryReader({ url: haUrl, token }) });
 const common = { dataDir, getSnapshot: snapshot, getHistory, subscribe: fn => { listeners.add(fn); return () => listeners.delete(fn); }, access, mappings, listEntities, demo, allowedFrameOrigins, hostVersion };
 const servers = [];
 if (process.env.SUPERVISOR_TOKEN) {

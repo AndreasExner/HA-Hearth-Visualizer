@@ -3,6 +3,7 @@ import './style.css';
 import { hostUrls } from '../../../shared/client/host';
 import { connectLive, loadApps } from '../../../shared/client/live';
 import type { LiveState, Session } from '../../../shared/client/live';
+import { chartHtml, createHistoryClient, drawChart } from '../../../shared/client/chart';
 import { METRIC_INFO, STATUS_LABELS, currentWatts, metricFor, parseSnapshot } from './types';
 import type { EnergySnapshot, Metric, MetricKey } from './types';
 import type { AnchorKey, EnergyScene, SceneState } from './scene';
@@ -131,6 +132,7 @@ app.innerHTML = `
   <dialog class="detail-dialog" id="detail-dialog" aria-labelledby="detail-title">
     <div class="detail-head"><div><span class="eyebrow">MESSWERT / QUELLEN</span><h2 id="detail-title">Messwert</h2></div><button type="button" class="icon-button" id="close-detail" aria-label="Messwertdetails schließen">${icon('close')}</button></div>
     <div class="detail-reading" id="detail-reading"></div><div class="detail-badges" id="detail-badges"></div>
+    ${chartHtml('id="detail-chart"')}
     <p class="detail-note" id="detail-note"></p><p class="detail-server-note" id="detail-server-note" hidden></p>
     <dl class="detail-summary"><div><dt>Normalisierter Messwert / Einheit</dt><dd id="detail-raw"></dd></div><div><dt>Snapshot erzeugt</dt><dd id="detail-time"></dd></div><div><dt>Verbindung / Modus</dt><dd id="detail-connection"></dd></div></dl>
     <h3 class="sources-title">Messquellen</h3><div class="detail-sources" id="detail-sources"></div>
@@ -326,6 +328,21 @@ function badge(text: string, className = ''): HTMLElement {
   return item;
 }
 
+// 24 h curves come from the host's read-only history endpoint. Daily totals, the daily peak and the estimated rest load have no meaningful curve.
+const history = createHistoryClient(api, visualId);
+const HISTORY_KEYS = new Set<string>(['pv', 'inverter', 'grid', 'batteryPower', 'batterySoc', 'heatPump', 'wallboxCarport', 'wallboxAnbau', 'houseTotal']);
+
+function paintDetailChart(key: MetricKey): void {
+  const target = element('detail-chart');
+  if (!HISTORY_KEYS.has(key) || !isMapped(key) || live.needsAccess) { target.hidden = true; return; }
+  const unit = METRIC_INFO[key].unit;
+  const options = { unit, format: (value: number): string => { const text = formatValue(value, unit, 'ok'); return `${text.value} ${text.unit}`; } };
+  const cached = history.peek(key);
+  if (cached !== undefined) { drawChart(target, cached, options); return; }
+  target.hidden = true;
+  void history.get(key).then((points) => { if (selected === key && detailDialog.open && !destroyed) drawChart(target, points, options); });
+}
+
 function renderDetail(key: MetricKey): void {
   const metric = displayMetric(key);
   const raw = metricFor(snapshot, key);
@@ -343,6 +360,7 @@ function renderDetail(key: MetricKey): void {
   element('detail-raw').textContent = `${raw.value === null ? 'Kein numerischer Wert' : originalValue(raw.value)} ${raw.unit || 'Einheit unbekannt'}${raw.unit !== METRIC_INFO[key].unit ? ` · Erwartet: ${METRIC_INFO[key].unit}` : ''}`;
   element('detail-time').textContent = snapshot ? dateFormatter.format(new Date(snapshot.generatedAt)) : 'Noch kein Snapshot';
   element('detail-connection').textContent = `${online() ? 'Verbunden' : 'Nicht aktuell'} / ${snapshot?.mode === 'demo' ? 'Demo' : snapshot?.mode === 'live' ? 'Live' : 'Noch unbekannt'}`;
+  paintDetailChart(key);
   const sources = element('detail-sources');
   sources.replaceChildren();
   if (!raw.sources.length) {
@@ -394,6 +412,7 @@ function renderDetail(key: MetricKey): void {
 function openDetail(key: MetricKey): void {
   if (loginDialog.open) return;
   selected = key;
+  element('detail-chart').hidden = true;
   renderDetail(key);
   scene?.select(key);
   if (!detailDialog.open) detailDialog.showModal();
@@ -402,6 +421,7 @@ function openDetail(key: MetricKey): void {
 function paintAccess(): void {
   if (live.needsAccess) {
     detailDialog.close();
+    history.clear();
     for (const id of ['detail-reading', 'detail-badges', 'detail-note', 'detail-server-note', 'detail-raw', 'detail-time', 'detail-connection', 'detail-sources', 'detail-notes']) element(id).replaceChildren();
     element('apps-list').replaceChildren(document.createTextNode('Anmeldung erforderlich.'));
     element('apps-menu').hidden = true;

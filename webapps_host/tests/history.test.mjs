@@ -4,7 +4,8 @@ import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { WebSocketServer } from 'ws';
-import { buildSeries, createHistoryReader, demoSeries } from '../server/history.mjs';
+import { buildSeries, combineSeries, createHistoryReader, createHistoryService, demoSeries } from '../server/history.mjs';
+import { DATASETS } from '../server/datasets/index.mjs';
 import { createApplication } from '../server/app.mjs';
 
 const HOUR = 3_600_000;
@@ -74,6 +75,45 @@ test('demo curve ends exactly at the demo value', () => {
   assert.notEqual(points[0][1], points.at(-1)[1]);
 });
 
+test('bearings are averaged on the circle and series combine only on shared timestamps', () => {
+  const start = Date.parse('2026-11-30T10:00:00Z'), at = minutes => (start + minutes * 60_000) / 1000;
+  const [[, bearing]] = buildSeries([{ s: '350', a: { unit_of_measurement: '°' }, lu: at(1) }, { s: '10', lu: at(2) }], '°', start, start + 30 * 60_000, 30 * 60_000);
+  assert.ok(bearing === 0 || bearing === 360, `mean of 350 and 10 degrees was ${bearing}`);
+  assert.deepEqual(combineSeries([[[1, 2], [2, 3]], [[2, 10], [3, 11]]], ([a, b]) => a + b), [[2, 13]]);
+  assert.deepEqual(combineSeries([[], [[1, 1]]], ([a, b]) => a + b), []);
+  assert.deepEqual(combineSeries([[[1, 2], [2, 3]]], ([a]) => a > 2 ? null : a), [[1, 2]], 'a combiner may drop points');
+});
+
+test('history service sums phases, follows sign settings and derives the house total like the snapshot', async () => {
+  const data = { 'sensor.a': [[1, 100], [2, 200]], 'sensor.b': [[1, 10], [2, 20]], 'sensor.c': [[1, 1], [2, 2]], 'sensor.inv': [[1, 5000], [2, 3000]], 'sensor.grid': [[1, 1000], [2, -500]], 'sensor.bat': [[1, 300], [2, -300]] };
+  const metric = (unit, entityIds) => ({ unit, entityIds });
+  const mapping = {
+    schemaVersion: 1, id: 'energy', batteryPositive: 'discharge', gridPositive: 'export',
+    metrics: { inverter: metric('W', ['sensor.inv']), grid: metric('W', ['sensor.grid']), heatPump: metric('W', ['sensor.a', 'sensor.b', 'sensor.c']), batteryPower: metric('W', ['sensor.bat']) },
+  };
+  const history = createHistoryService({ datasets: DATASETS, mappings: { get: () => mapping }, read: async entityId => data[entityId] ?? [] });
+  assert.deepEqual((await history('energy', 'heatPump')).points, [[1, 111], [2, 222]]);
+  assert.deepEqual((await history('energy', 'batteryPower')).points, [[1, -300], [2, 300]], 'discharge-positive sensors are flipped like in the snapshot');
+  assert.deepEqual((await history('energy', 'houseTotal')).points, [[1, 4000], [2, 3500]]);
+  mapping.gridPositive = 'import';
+  assert.deepEqual((await history('energy', 'grid')).points, [[1, -1000], [2, 500]]);
+  assert.deepEqual((await history('energy', 'houseTotal')).points, [[1, 6000], [2, 2500]]);
+  assert.deepEqual(await history('energy', 'wallboxAnbau'), { metric: 'wallboxAnbau', unit: '', points: [] }, 'unmapped metrics have no curve');
+  delete mapping.metrics.grid;
+  assert.deepEqual((await history('energy', 'houseTotal')).points, [], 'a derived value needs all its inputs');
+});
+
+test('demo history covers 24 h on the 15 minute grid and ends at the demo value', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const mapping = JSON.parse(await readFile(new URL('../config/weather.json', import.meta.url), 'utf8'));
+  const history = createHistoryService({ datasets: DATASETS, mappings: { get: () => mapping }, demo: true });
+  for (const metric of Object.keys(DATASETS.weather.history)) {
+    const { points } = await history('weather', metric);
+    assert.equal(points.length, 96, metric);
+    assert.equal(points.at(-1)[1], DATASETS.weather.demo[metric], metric);
+  }
+});
+
 async function release(root, id, version, dataSource) {
   const folder = path.join(root, 'apps', id, 'releases', version);
   await mkdir(folder, { recursive: true });
@@ -92,7 +132,8 @@ test('history API exists only for visuals of a dataset that offers it', async ()
     await new Promise(resolve => server.once('listening', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     assert.deepEqual(await (await fetch(`${base}/api/apps/weather/history?metric=temperature`)).json(), { metric: 'temperature', unit: '°C', points: [[1, 2], [3, 4]], dataset: 'weather' });
-    for (const route of ['weather/history?metric=rainRate', 'weather/history?metric=pressure', 'weather/history', 'energy/history?metric=pv', 'static/history?metric=temperature', 'missing/history?metric=temperature']) assert.equal((await fetch(`${base}/api/apps/${route}`)).status, 404, route);
+    for (const route of ['weather/history?metric=rainDaily', 'weather/history', 'energy/history?metric=dailyYield', 'energy/history?metric=peak', 'energy/history?metric=houseOther', 'static/history?metric=temperature', 'missing/history?metric=temperature']) assert.equal((await fetch(`${base}/api/apps/${route}`)).status, 404, route);
+    for (const route of ['weather/history?metric=pressure', 'weather/history?metric=windDirection', 'energy/history?metric=pv', 'energy/history?metric=houseTotal']) assert.equal((await fetch(`${base}/api/apps/${route}`)).status, 200, route);
     broken = true;
     assert.equal((await fetch(`${base}/api/apps/weather/history?metric=temperature`)).status, 503);
     const plain = createApplication({ dataDir: root, demo: true, getSnapshot: () => ({}), subscribe: () => () => {} }).listen(0, '127.0.0.1');

@@ -4,6 +4,7 @@ import { hostUrls } from '../../../shared/client/host';
 import { connectLive, loadApps } from '../../../shared/client/live';
 import type { LiveState } from '../../../shared/client/live';
 import { STATUS_LABELS, parseSnapshot } from '../../../shared/client/snapshot';
+import { chartHtml, createHistoryClient, drawChart } from '../../../shared/client/chart';
 import type { Metric, Snapshot } from '../../../shared/client/snapshot';
 import type { WeatherScene } from './scene';
 
@@ -71,7 +72,7 @@ function roseSvg(): string {
   const labels = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'].map((text, index) => { const [x, y] = at(29, index * 45); return `<text x="${x}" y="${y}"${index === 0 ? ' class="north"' : ''}>${text}</text>`; }).join('');
   return `<svg class="rose" viewBox="0 0 100 100" aria-hidden="true" data-compass><circle cx="50" cy="50" r="47"/>${ticks}${labels}<path class="star" d="M50 36 53 47 64 50 53 53 50 64 47 53 36 50 47 47Z"/><g class="needle" data-needle><path d="M43 2 57 2 50 16Z"/></g></svg>`;
 }
-const chart = (key: ChartKey): string => `<div class="chart chart-${key}" data-chart="${key}" role="img" hidden><svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path class="area" d=""/><path class="line" d=""/></svg><div class="chart-axis"><span>vor 24 h</span><span class="chart-range"></span><span>jetzt</span></div></div>`;
+const chart = (key: ChartKey): string => chartHtml(`data-chart="${key}"`);
 
 const cardHtml = (card: CardDef): string => `<article class="card ${card.cls}" data-card>
         <header><span class="card-icon">${icon(card.icon)}</span><h2>${card.title}</h2></header>
@@ -108,6 +109,7 @@ app.innerHTML = `
   <dialog class="detail-dialog" id="detail-dialog" aria-labelledby="detail-title">
     <div class="detail-head"><div><span class="eyebrow">MESSWERT / QUELLEN</span><h2 id="detail-title">Messwert</h2></div><button type="button" class="icon-button" id="close-detail" aria-label="Messwertdetails schließen">${icon('close')}</button></div>
     <div class="detail-reading" id="detail-reading"></div><div class="detail-badges" id="detail-badges"></div>
+    ${chartHtml('id="detail-chart"')}
     <p class="detail-server-note" id="detail-server-note"></p>
     <dl class="detail-summary"><div><dt>Normalisierter Messwert / Einheit</dt><dd id="detail-raw"></dd></div><div><dt>Snapshot erzeugt</dt><dd id="detail-time"></dd></div><div><dt>Verbindung / Modus</dt><dd id="detail-connection"></dd></div></dl>
     <h3 class="sources-title">Messquellen</h3><div class="detail-sources" id="detail-sources"></div>
@@ -299,6 +301,7 @@ function renderDetail(key: Key): void {
   if (!live.online) texts.unshift('Dieser Snapshot ist nicht aktuell.');
   if (live.snapshot?.mode === 'demo') texts.unshift('Dies sind ausdrücklich Demodaten, nicht der aktuelle Zustand am Haus.');
   notes.replaceChildren(...texts.map((text) => { const item = document.createElement('li'); item.textContent = text; return item; }));
+  paintDetailChart(key);
 }
 
 async function paintApps(): Promise<void> {
@@ -319,45 +322,40 @@ async function paintApps(): Promise<void> {
   } catch { list.textContent = 'App-Liste derzeit nicht verfügbar.'; }
 }
 
-// 24 h curves come from the host's read-only history endpoint; they are drawn only when it delivered a usable series.
-const histories: Partial<Record<ChartKey, [number, number][]>> = {};
+// 24 h curves come from the host's read-only history endpoint; a curve is drawn only when it delivered a usable series.
+// The daily rain total is a running sum, so a curve would say nothing.
+const history = createHistoryClient(api, visualId);
+const HISTORY_KEYS = new Set<Key>(keys.filter((key) => key !== 'rainDaily'));
 let historyFor: unknown = null;
+
+function chartText(key: Key, value: number): string {
+  const unit = METRICS[key].unit;
+  if (unit === '°') return `${number(value, unit)}°`;
+  if (key === 'uvIndex') return number(value, 'UV');
+  if (key === 'solarLux' && Math.abs(value) >= 1000) return `${number(value / 1000, 'klx')} klx`;
+  return `${number(value, unit)} ${unit}`;
+}
+
 function paintCharts(): void {
   for (const target of document.querySelectorAll<HTMLElement>('[data-chart]')) {
     const key = target.dataset.chart as ChartKey;
-    const points = histories[key];
-    if (!points || points.length < 2 || !isMapped(key) || live.needsAccess) { target.hidden = true; continue; }
-    target.hidden = false;
-    const values = points.map((point) => point[1]);
-    const low = Math.min(...values), high = Math.max(...values);
-    const span = Math.max(high - low, 1), middle = (low + high) / 2;
-    const min = middle - span * 0.55, max = middle + span * 0.55;
-    const first = points[0]![0], last = points[points.length - 1]![0];
-    const x = (time: number): number => (time - first) / (last - first || 1) * 200;
-    const y = (value: number): number => 56 - (value - min) / (max - min) * 52;
-    const line = points.map((point, index) => `${index ? 'L' : 'M'}${x(point[0]).toFixed(1)} ${y(point[1]).toFixed(1)}`).join(' ');
-    target.querySelector('.line')!.setAttribute('d', line);
-    target.querySelector('.area')!.setAttribute('d', `${line} L200 60 L0 60 Z`);
-    const unit = METRICS[key].unit;
-    const range = `${number(low, unit)} bis ${number(high, unit)} ${unit}`;
-    target.querySelector('.chart-range')!.textContent = range;
-    target.setAttribute('aria-label', `Verlauf der letzten 24 Stunden: ${range}`);
+    drawChart(target, !isMapped(key) || live.needsAccess ? null : history.peek(key), { format: (value) => chartText(key, value), unit: METRICS[key].unit });
   }
 }
 
-async function loadHistory(): Promise<void> {
+function paintDetailChart(key: Key): void {
+  const target = element('detail-chart');
+  if (!HISTORY_KEYS.has(key) || !isMapped(key) || live.needsAccess) { target.hidden = true; return; }
+  const options = { format: (value: number) => chartText(key, value), unit: METRICS[key].unit };
+  const cached = history.peek(key);
+  if (cached !== undefined) { drawChart(target, cached, options); return; }
+  target.hidden = true;
+  void history.get(key).then((points) => { if (selected === key && detailDialog.open && !destroyed) drawChart(target, points, options); });
+}
+
+async function loadHistory(force = false): Promise<void> {
   if (!live.session || live.needsAccess || destroyed) return;
-  for (const key of CHARTS) {
-    if (!isMapped(key)) { delete histories[key]; continue; }
-    try {
-      const response = await fetch(api(`apps/${visualId}/history?metric=${key}`), { credentials: 'same-origin', cache: 'no-store' });
-      if (!response.ok) { delete histories[key]; continue; }
-      const data = await response.json() as { points?: unknown };
-      histories[key] = Array.isArray(data.points)
-        ? data.points.filter((point): point is [number, number] => Array.isArray(point) && point.length === 2 && Number.isFinite(point[0]) && Number.isFinite(point[1]))
-        : [];
-    } catch { /* keep the previous curve */ }
-  }
+  await Promise.all(CHARTS.filter(isMapped).map((key) => history.get(key, force)));
   if (!destroyed) paintCharts();
 }
 
@@ -391,7 +389,7 @@ function render(): void {
   paintNote();
   paintAccess();
   paintScene();
-  if (live.needsAccess) historyFor = null;
+  if (live.needsAccess) { historyFor = null; history.clear(); }
   else if (live.session && live.snapshot && historyFor !== live.session) { historyFor = live.session; void loadHistory(); }
   paintCharts();
   if (selected && detailDialog.open) renderDetail(selected);
@@ -429,7 +427,7 @@ document.addEventListener('keydown', (event) => {
 }, { signal: lifetime.signal });
 element('motion-button').addEventListener('click', () => { motionEnabled = !motionEnabled; paintMotion(); }, { signal: lifetime.signal });
 reducedMotion.addEventListener('change', paintMotion);
-const historyTimer = window.setInterval(() => { if (!document.hidden) void loadHistory(); }, 300_000);
+const historyTimer = window.setInterval(() => { if (!document.hidden) void loadHistory(true); }, 300_000);
 window.addEventListener('pagehide', () => {
   destroyed = true;
   lifetime.abort();

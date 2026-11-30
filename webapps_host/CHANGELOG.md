@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.6.0
+
+- **24-Stunden-Verlauf im Detaildialog** (Antippen eines Messwerts) bei allen Messwerten, für die das sinnvoll ist.
+  - Energie: PV, Wechselrichter, Netz, Speicherleistung, Speicherfüllstand, Wärmepumpe, beide Wallboxen und Haus gesamt (aus den Einzelwerten wie im Live-Wert berechnet, Vorzeichen wie dort).
+  - Wetter: Temperatur, gefühlte Temperatur, Taupunkt, Luftfeuchte, Luftdruck, Wind, Böen, Windrichtung (als Punkte auf 0–360°), Regenrate, Einstrahlung, Helligkeit, UV-Index und die Terrassenwerte.
+  - Bewusst ohne Verlauf: Tageswerte und Tagesspitzen (Regen heute, Ertrag heute, Spitze) sowie die geschätzte Restlast.
+- Die Kurve zeigt Minimum und Maximum, bei Werten mit Vorzeichen (Netz, Speicher) eine Nulllinie. Fehlt der Verlauf (HA nicht erreichbar), erscheint keine Kurve.
+- Gemeinsame Kurven-Bausteine für beide Visuals (`shared/client/chart.ts`).
+
 ## 0.5.2
 
 - Wetter-Visual: Die 3D-Karte ist 30 px höher. Die Tafeln „Windrichtung“ und „Wind“ sitzen oben bündig in der Karte, mit demselben Abstand wie seitlich.
