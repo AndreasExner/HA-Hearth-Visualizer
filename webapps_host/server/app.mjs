@@ -204,6 +204,11 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
     res.redirect(302, `r/${entry.version}/index.html${view}`);
   });
   // Serve versioned static assets only. JS bundles are trusted first-party code.
+  const statics = new Map();
+  const staticFor = root => {
+    if (!statics.has(root)) statics.set(root, express.static(root, { index: false, redirect: false, dotfiles: 'ignore', setHeaders: (res, file) => res.setHeader('Cache-Control', file.endsWith('.html') ? 'no-store' : 'public, max-age=31536000, immutable') }));
+    return statics.get(root);
+  };
   app.use('/apps/:id/r/:version', async (req, res, next) => {
     const { id, version } = req.params;
     if (!SAFE_ID.test(id) || !SAFE_VERSION.test(version)) return res.sendStatus(404);
@@ -232,8 +237,8 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
       if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return res.sendStatus(403);
       const extension = path.extname(relative);
       if (!/^(?:\.html|\.js|\.css|\.json|\.png|\.jpe?g|\.webp|\.svg|\.ico|\.woff2?|\.ttf|\.glb|\.gltf|\.bin)$/i.test(extension)) return res.sendStatus(404);
-      res.setHeader('Cache-Control', extension === '.html' ? 'no-store' : 'public, max-age=31536000, immutable');
-      res.sendFile(relative, { root });
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      return staticFor(root)(req, res, next);
     } catch (error) { if (error.code === 'ENOENT') res.sendStatus(404); else next(error); }
   });
   app.use((_req, res) => res.sendStatus(404));
