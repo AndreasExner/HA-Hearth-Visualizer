@@ -10,10 +10,58 @@ export interface ChartOptions {
 // Smallest vertical range per unit, so a flat sensor shows as a calm line instead of amplified noise.
 const MIN_SPAN: Record<string, number> = { W: 200, kWh: 1, '%': 5, '°C': 1, 'km/h': 5, mm: 1, 'mm/h': 0.5, hPa: 2, 'W/m²': 50, lx: 2000, UV: 1 };
 
-export const chartHtml = (attributes = ''): string => `<div class="chart" ${attributes} role="img" hidden><svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path class="zero" d=""/><path class="area" d=""/><path class="line" d=""/><path class="dots" d=""/></svg><div class="chart-axis"><span>vor 24 h</span><span class="chart-range"></span><span>jetzt</span></div></div>`;
+export const chartHtml = (attributes = ''): string => `<div class="chart" ${attributes} role="img" hidden><div class="chart-plot"><svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path class="zero" d=""/><path class="area" d=""/><path class="line" d=""/><path class="dots" d=""/></svg><i class="chart-cursor" hidden></i><i class="chart-dot" hidden></i><span class="chart-tip" hidden></span></div><div class="chart-axis"><span>vor 24 h</span><span class="chart-range"></span><span>jetzt</span></div></div>`;
+
+/** Index of the point closest in time to a position given as a 0-1 fraction of the series' time span. */
+export function nearestIndex(points: Point[], fraction: number): number {
+  const first = points[0]![0], last = points[points.length - 1]![0];
+  const time = first + Math.min(1, Math.max(0, fraction)) * (last - first);
+  let best = 0;
+  for (let index = 1; index < points.length; index++) if (Math.abs(points[index]![0] - time) < Math.abs(points[best]![0] - time)) best = index;
+  return best;
+}
+
+interface Drawn { points: Point[]; y: (value: number) => number; options: ChartOptions }
+const drawn = new WeakMap<HTMLElement, Drawn>();
+const clock = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit' });
+const dayClock = new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+
+function attachCursor(target: HTMLElement): void {
+  const plot = target.querySelector<HTMLElement>('.chart-plot')!;
+  const cursor = target.querySelector<HTMLElement>('.chart-cursor')!;
+  const dot = target.querySelector<HTMLElement>('.chart-dot')!;
+  const tip = target.querySelector<HTMLElement>('.chart-tip')!;
+  const hide = (): void => { cursor.hidden = dot.hidden = tip.hidden = true; };
+  const show = (event: PointerEvent): void => {
+    const state = drawn.get(target);
+    const box = plot.getBoundingClientRect();
+    if (!state || target.hidden || !box.width) return hide();
+    const { points, y, options } = state;
+    const fraction = (event.clientX - box.left) / box.width;
+    const [time, value] = points[nearestIndex(points, fraction)]!;
+    const first = points[0]![0], last = points[points.length - 1]![0];
+    const left = (time - first) / (last - first || 1) * 100;
+    const top = y(value) / 60 * 100;
+    const date = new Date(time);
+    const sameDay = date.toDateString() === new Date().toDateString();
+    cursor.style.left = dot.style.left = `${left}%`;
+    dot.style.top = `${top}%`;
+    tip.textContent = `${options.format(value)} · ${(sameDay ? clock : dayClock).format(date)}`;
+    tip.style.left = `${left}%`;
+    tip.style.transform = `translateX(${left < 25 ? '0' : left > 75 ? '-100%' : '-50%'})`;
+    tip.style.top = top < 50 ? 'auto' : '2px';
+    tip.style.bottom = top < 50 ? '2px' : 'auto';
+    cursor.hidden = dot.hidden = tip.hidden = false;
+  };
+  plot.addEventListener('pointermove', show);
+  plot.addEventListener('pointerdown', show);
+  plot.addEventListener('pointerleave', hide);
+  plot.addEventListener('pointercancel', hide);
+}
 
 /** Fills the markup from chartHtml; hides it when there is no usable series. Bearings are drawn as dots on a fixed 0-360 scale. */
-export function drawChart(target: HTMLElement, points: Point[] | null | undefined, { format, unit }: ChartOptions): void {
+export function drawChart(target: HTMLElement, points: Point[] | null | undefined, options: ChartOptions): void {
+  const { format, unit } = options;
   if (!points || points.length < 2) { target.hidden = true; return; }
   const bearings = unit === '°';
   const values = points.map((point) => point[1]);
@@ -32,6 +80,8 @@ export function drawChart(target: HTMLElement, points: Point[] | null | undefine
   const range = `${format(low)} bis ${format(high)}`;
   target.querySelector('.chart-range')!.textContent = range;
   target.setAttribute('aria-label', `Verlauf der letzten 24 Stunden: ${range}`);
+  if (!drawn.has(target)) attachCursor(target);
+  drawn.set(target, { points, y: (value) => Number(y(value)), options });
   target.hidden = false;
 }
 

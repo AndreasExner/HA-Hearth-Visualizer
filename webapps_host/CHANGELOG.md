@@ -1,5 +1,9 @@
 # Änderungen
 
+## 0.6.1
+
+- Verlaufskurven: Mit der Maus (oder dem Finger auf dem iPad) über die Kurve fahren zeigt eine senkrechte Linie mit Punkt sowie Wert und Uhrzeit des nächstgelegenen Messpunkts. Gilt für alle Kurven in beiden Visuals.
+
 ## 0.6.0
 
 - **24-Stunden-Verlauf im Detaildialog** (Antippen eines Messwerts) bei allen Messwerten, für die das sinnvoll ist.

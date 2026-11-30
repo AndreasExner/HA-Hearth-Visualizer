@@ -49,3 +49,14 @@ test('shared snapshot parser keeps only mapped metrics and turns bad readings in
   assert.equal(parseSnapshot({ ...base, metrics: {} }, 'energy'), null);
   assert.equal(parseSnapshot({ ...base, schemaVersion: 2, metrics: {} }, 'weather'), null);
 });
+
+test('chart cursor picks the point closest in time and clamps outside the plot', async () => {
+  const { nearestIndex } = await moduleFromSource(new URL('../shared/client/chart.ts', import.meta.url));
+  const points = [[0, 1], [900, 2], [1800, 3], [5400, 4]];
+  assert.equal(nearestIndex(points, 0), 0);
+  assert.equal(nearestIndex(points, 0.18), 1);
+  assert.equal(nearestIndex(points, 0.5), 2);
+  assert.equal(nearestIndex(points, 0.9), 3);
+  assert.equal(nearestIndex(points, -1), 0);
+  assert.equal(nearestIndex(points, 7), 3);
+});

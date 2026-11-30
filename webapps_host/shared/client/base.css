@@ -82,6 +82,10 @@ h1 { font-size: clamp(22px, 2.6vw, 31px); letter-spacing: -0.065em; font-weight:
 .chart .area { fill: #155f5514; stroke: none; }
 .chart .dots { fill: none; stroke: #155f55; stroke-width: 3.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .chart .zero { fill: none; stroke: #b8bdae; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.chart-plot { position: relative; touch-action: pan-y; }
+.chart-cursor { position: absolute; top: 0; bottom: 0; width: 1px; margin-left: -0.5px; background: #155f5566; pointer-events: none; }
+.chart-dot { position: absolute; width: 9px; height: 9px; box-sizing: border-box; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: #155f55; border: 1.5px solid #fff; pointer-events: none; }
+.chart-tip { position: absolute; z-index: 1; white-space: nowrap; padding: 2px 6px; border: 1px solid #d3d8c8; border-radius: 6px; background: #fffffff2; color: #26331f; font-size: 10px; font-variant-numeric: tabular-nums; pointer-events: none; }
 .chart-axis { display: flex; justify-content: space-between; gap: 6px; font-size: 9px; color: #8a947f; margin-top: 3px; }
 .chart-range { color: #5d7056; font-variant-numeric: tabular-nums; }
 .detail-dialog .chart { margin: 4px 0 14px; }
