@@ -15,7 +15,7 @@ export const weather = {
   },
   settings: {},
   // Metrics that offer a 24 h curve; the host reads them from HA history, read-only.
-  history: { temperature: 1.6, pressure: 1.4 },
+  history: { temperature: 1.6 },
   demo: {
     temperature: 14.2, feelsLike: 12.8, dewPoint: 9.1, humidity: 72, pressure: 1016.4,
     windSpeed: 14, windGust: 27, windDirection: 225, rainRate: 0.4, rainDaily: 2.8,

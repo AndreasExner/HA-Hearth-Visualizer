@@ -1,5 +1,5 @@
 name: Hearth Visualizer
-version: "0.5.0"
+version: "0.5.1"
 slug: webapps_host
 description: Mehrere unabhängige Visuals mit gemeinsamem lesenden HA-Datendienst
 url: https://github.com/AndreasExner/HA-Hearth-Visualizer

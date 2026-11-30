@@ -21,7 +21,7 @@ export class WeatherScene {
   private readonly renderer: THREE.WebGLRenderer;
   private readonly world = new THREE.Scene();
   private readonly camera = new THREE.OrthographicCamera(-8, 8, 5, -5, 0.1, 80);
-  private readonly target = new THREE.Vector3(-0.5, 1.7, 0.7);
+  private readonly target = new THREE.Vector3(-1.1, 1.7, 0.7);
   private readonly geometries = new Map<string, THREE.BufferGeometry>();
   private readonly materials = new Map<string, THREE.Material>();
   private readonly sock: THREE.Group[] = [];

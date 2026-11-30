@@ -92,9 +92,9 @@ test('history API exists only for visuals of a dataset that offers it', async ()
     await new Promise(resolve => server.once('listening', resolve));
     const base = `http://127.0.0.1:${server.address().port}`;
     assert.deepEqual(await (await fetch(`${base}/api/apps/weather/history?metric=temperature`)).json(), { metric: 'temperature', unit: '°C', points: [[1, 2], [3, 4]], dataset: 'weather' });
-    for (const route of ['weather/history?metric=rainRate', 'weather/history', 'energy/history?metric=pv', 'static/history?metric=temperature', 'missing/history?metric=temperature']) assert.equal((await fetch(`${base}/api/apps/${route}`)).status, 404, route);
+    for (const route of ['weather/history?metric=rainRate', 'weather/history?metric=pressure', 'weather/history', 'energy/history?metric=pv', 'static/history?metric=temperature', 'missing/history?metric=temperature']) assert.equal((await fetch(`${base}/api/apps/${route}`)).status, 404, route);
     broken = true;
-    assert.equal((await fetch(`${base}/api/apps/weather/history?metric=pressure`)).status, 503);
+    assert.equal((await fetch(`${base}/api/apps/weather/history?metric=temperature`)).status, 503);
     const plain = createApplication({ dataDir: root, demo: true, getSnapshot: () => ({}), subscribe: () => () => {} }).listen(0, '127.0.0.1');
     await new Promise(resolve => plain.once('listening', resolve));
     try { assert.equal((await fetch(`http://127.0.0.1:${plain.address().port}/api/apps/weather/history?metric=temperature`)).status, 404); } finally { plain.closeAllConnections(); await new Promise(resolve => plain.close(resolve)); }

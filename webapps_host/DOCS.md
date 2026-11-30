@@ -31,9 +31,9 @@ Ein kleiner **HA-OS-App-Dienst** für mehrere eigene Webseiten. Die erste App ze
 
 Ausgeliefert werden das Energie-3D-Visual und die Wetteransicht (Stationswerte, keine Vorhersage).
 
-**Verlauf:** Datendienste können für einzelne Messwerte einen 24-Stunden-Verlauf anbieten (`history` in `server/datasets/<id>.mjs`; Wetter: Temperatur und Luftdruck). `/api/apps/<visual-id>/history?metric=<schlüssel>` liest ihn aus der HA-Historie: eine kurze, rein lesende Sitzung (`auth` und `history/history_during_period` für genau den zugeordneten Sensor), 15-Minuten-Raster, Einheit wie im Mapping, 5 Minuten Zwischenspeicher. Ohne Verlauf (HA nicht erreichbar, nicht zugeordnet) blendet das Visual die Kurve aus.
+**Verlauf:** Datendienste können für einzelne Messwerte einen 24-Stunden-Verlauf anbieten (`history` in `server/datasets/<id>.mjs`; Wetter: Temperatur). `/api/apps/<visual-id>/history?metric=<schlüssel>` liest ihn aus der HA-Historie: eine kurze, rein lesende Sitzung (`auth` und `history/history_during_period` für genau den zugeordneten Sensor), 15-Minuten-Raster, Einheit wie im Mapping, 5 Minuten Zwischenspeicher. Ohne Verlauf (HA nicht erreichbar, nicht zugeordnet) blendet das Visual die Kurve aus.
 
-**Wetter-Szene:** Der Windsack richtet sich nach der Windgeschwindigkeit (ab etwa 25 km/h waagerecht, darunter hängend mit zunehmendem Flattern, ohne Messwert hängt er; die Windrichtung wird bewusst nicht dargestellt). Die Szene pausiert, wenn sie nicht sichtbar ist, und respektiert reduzierte Bewegung. Fehlt WebGL, entfällt nur die Szene.
+**Wetter-Szene:** Der Windsack richtet sich nach der Windgeschwindigkeit (ab etwa 25 km/h waagerecht, darunter hängend mit zunehmendem Flattern, ohne Messwert hängt er; die Windrichtung wird bewusst nicht dargestellt). Die Szene pausiert, wenn sie nicht sichtbar ist, und respektiert reduzierte Bewegung. Windrichtung (Kompassrose) und Windstärke stehen als Tafeln links und rechts in derselben Karte. Fehlt WebGL, entfällt nur die Szene.
 
 ## Lokal entwickeln
 

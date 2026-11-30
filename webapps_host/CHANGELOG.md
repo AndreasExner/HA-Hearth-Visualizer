@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.5.1
+
+- Wetter-Visual: Die 3D-Szene ist eine einzelne Karte in voller Breite. **Windrichtung** (Kompassrose) steht links, **Windgeschwindigkeit und Böen** stehen rechts in dieser Karte. In schmalen Browserfenstern rücken die Tafeln unter die Szene.
+- „Luft“ zeigt Luftdruck und Luftfeuchte nur noch als Zahlen; den 24-Stunden-Verlauf gibt es nur für die Temperatur (der Host bietet für den Luftdruck keinen Verlauf mehr an).
+- Sonne, Regen und Terrasse rücken nach oben; im Hearth-Rahmen (620 × 690) passt die Ansicht ohne Scrollen.
+
 ## 0.5.0
 
 - **Wetter-Visual mit 3D-Szene** im Stil der Energie-Ansicht: Carport mit Fahrzeug, Wetterstation auf dem Dach (Windmesser dreht sich), Bäume und Hecken. Der **Windsack** hängt bei Windstille, hebt sich mit der Windgeschwindigkeit und flattert stärker; ab etwa 25 km/h steht er waagerecht. Die Richtung ist unerheblich. Schalter für die Animation, Ruhebild bei reduzierter Bewegung.

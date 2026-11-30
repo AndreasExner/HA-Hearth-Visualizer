@@ -6,13 +6,26 @@
 .card h2 { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #6c7966; flex: 1; }
 .card-icon { width: 29px; height: 29px; border-radius: 9px; background: #edf1e6; color: #557e6f; display: grid; place-items: center; flex: 0 0 auto; }
 .card-icon svg { width: 16px; height: 16px; }
+.card-temp { grid-column: 1 / -1; }
 
-.scene-card { grid-column: 1 / -1; padding: 0; overflow: hidden; position: relative; height: clamp(250px, 40vh, 360px); background: linear-gradient(#f4f3ec, #f9f9f3); }
+/* One wide card: the 3D scene with the wind panels on its left and right. */
+.scene-card { grid-column: 1 / -1; padding: 0; overflow: hidden; position: relative; display: block; height: clamp(260px, 38vh, 400px); background: linear-gradient(#f4f3ec, #f9f9f3); }
 .scene-stage { position: absolute; inset: 0; }
 .weather-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .scene-hint { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 9px; color: #9aa38e; letter-spacing: 0.02em; pointer-events: none; }
 .motion-button { position: absolute; right: 10px; bottom: 8px; min-height: 30px; border: 1px solid #e2e6da; background: #f0f3e9cc; border-radius: 7px; padding: 5px 9px; font-size: 9px; white-space: nowrap; }
 .motion-button[aria-pressed="false"] { background: transparent; color: #798372; }
+.scene-panel { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 168px; padding: 10px 12px 8px; background: #fcfbf7e8; border-radius: 14px; }
+.panel-left { left: 14px; }
+.panel-right { right: 14px; }
+.scene-panel > header { min-height: 0; margin-bottom: 2px; }
+.scene-panel .card-icon { width: 22px; height: 22px; border-radius: 7px; }
+.scene-panel .card-icon svg { width: 13px; height: 13px; }
+.scene-panel h2 { font-size: 9px; }
+.scene-panel .row.primary .reading { font-size: 28px; }
+.panel-left .row, .panel-left .row.primary { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 2px 0 4px; border-top: 0; }
+.panel-left .row.primary .reading { font-size: 20px; margin-top: 0; }
+.panel-left .row-label { order: 3; }
 
 .row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; width: 100%; text-align: left; border: 0; border-top: 1px solid #eceee3; background: transparent; padding: 7px 2px; border-radius: 0; }
 .row:first-of-type { border-top: 0; }
@@ -29,15 +42,10 @@
 .chart svg { display: block; width: 100%; height: 56px; overflow: visible; }
 .chart .line { fill: none; stroke: #155f55; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 .chart .area { fill: #155f5514; stroke: none; }
-.chart-pressure .line { stroke: #406f99; }
-.chart-pressure .area { fill: #406f9914; }
 .chart-axis { display: flex; justify-content: space-between; gap: 6px; font-size: 9px; color: #8a947f; margin-top: 3px; }
 .chart-range { color: #5d7056; font-variant-numeric: tabular-nums; }
 
-.card-rose .row, .card-rose .row.primary { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0 6px; border-top: 0; }
-.card-rose .row.primary .reading { font-size: 22px; margin-top: 0; }
-.card-rose .row-label { order: 3; }
-.rose { width: 132px; height: 132px; flex: 0 0 auto; fill: none; stroke: #c5cbb9; stroke-width: 1; }
+.rose { width: 104px; height: 104px; flex: 0 0 auto; fill: none; stroke: #c5cbb9; stroke-width: 1; }
 .rose text { fill: #8d9684; stroke: none; font-size: 7px; text-anchor: middle; dominant-baseline: central; }
 .rose .north { fill: #52774d; font-weight: 700; }
 .rose .star { fill: #e4e8da; stroke: none; }
@@ -51,8 +59,16 @@
 
 @media (min-width: 760px) {
   .cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .scene-card { grid-column: span 2; grid-row: span 2; height: auto; min-height: 330px; }
-  .card-temp, .card-air { grid-column: span 2; }
+  .card-temp { grid-column: span 2; }
+}
+
+/* Narrow browser windows: the wind panels move below the scene. */
+@media (max-width: 759px) {
+  :root:not(.embedded) .scene-card { height: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 8px 8px; }
+  :root:not(.embedded) .scene-stage { position: relative; grid-column: 1 / -1; height: 260px; margin: 0 -8px; }
+  :root:not(.embedded) .scene-panel { position: static; transform: none; width: auto; }
+  :root:not(.embedded) .scene-hint { display: none; }
+  :root:not(.embedded) .motion-button { top: 8px; bottom: auto; }
 }
 
 /* Hearth frames: three tight columns so the scene and all cards fit around 620 x 690 without scrolling. */
@@ -63,11 +79,17 @@
 .embedded h1 { font-size: clamp(15px, 3.1vw, 21px); letter-spacing: -0.045em; line-height: 1.12; }
 .embedded .app-switcher > .icon-button { width: 44px; height: 44px; }
 .embedded .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.embedded .scene-card { grid-column: 1 / -1; grid-row: auto; height: 190px; min-height: 0; border-radius: 14px; }
+.embedded .scene-card { height: 205px; border-radius: 14px; }
 .embedded .scene-hint { display: none; }
+.embedded .scene-panel { width: 108px; padding: 6px 8px 4px; }
+.embedded .panel-left { left: 8px; }
+.embedded .panel-right { right: 8px; }
+.embedded .scene-panel .card-icon { display: none; }
+.embedded .scene-panel > header { margin-bottom: 0; }
+.embedded .scene-panel .row.primary .reading { font-size: 22px; }
+.embedded .panel-left .row.primary .reading { font-size: 14px; }
+.embedded .rose { width: 72px; height: 72px; }
 .embedded .card-temp { grid-column: span 2; }
-.embedded .card-air { grid-column: span 1; }
-.embedded .card-air .chart { display: none; }
 .embedded .card { padding: 8px 10px 4px; border-radius: 14px; }
 .embedded .card > header { margin-bottom: 2px; min-height: 24px; }
 .embedded .card-icon { width: 24px; height: 24px; border-radius: 8px; }
@@ -76,7 +98,5 @@
 .embedded .row.primary { padding-bottom: 3px; }
 .embedded .row.primary .reading { font-size: 26px; }
 .embedded .row .reading { font-size: 14px; }
-.embedded .chart svg { height: 38px; }
-.embedded .rose { width: 82px; height: 82px; }
-.embedded .card-rose .row.primary .reading { font-size: 16px; }
+.embedded .chart svg { height: 32px; }
 .embedded .page-footer p { font-size: 8px; }

@@ -34,13 +34,15 @@ type Key = keyof typeof METRICS;
 const keys = Object.keys(METRICS) as Key[];
 const nonNegative = new Set<string>(['humidity', 'terraceHumidity', 'windSpeed', 'windGust', 'rainRate', 'rainDaily']);
 
-type ChartKey = 'temperature' | 'pressure';
-const CHARTS: ChartKey[] = ['temperature', 'pressure'];
-const CARDS: { cls: string; title: string; icon: string; rows: [Key, string][]; chart?: ChartKey; rose?: boolean }[] = [
+type ChartKey = 'temperature';
+const CHARTS: ChartKey[] = ['temperature'];
+interface CardDef { cls: string; title: string; icon: string; rows: [Key, string][]; chart?: ChartKey; rose?: boolean; panel?: 'left' | 'right' }
+// Panels sit inside the 3D card, left and right of the scene; the others form the grid below it.
+const CARDS: CardDef[] = [
+  { cls: 'scene-panel panel-left', title: 'Windrichtung', icon: 'compass', rows: [['windDirection', 'Wind aus']], rose: true, panel: 'left' },
+  { cls: 'scene-panel panel-right', title: 'Wind', icon: 'wind', rows: [['windSpeed', 'Geschwindigkeit'], ['windGust', 'Böen']], panel: 'right' },
   { cls: 'card-temp', title: 'Temperatur', icon: 'thermo', rows: [['temperature', 'Außentemperatur'], ['feelsLike', 'Gefühlt'], ['dewPoint', 'Taupunkt']], chart: 'temperature' },
-  { cls: 'card-air', title: 'Luft', icon: 'gauge', rows: [['pressure', 'Luftdruck'], ['humidity', 'Luftfeuchte']], chart: 'pressure' },
-  { cls: 'card-wind', title: 'Wind', icon: 'wind', rows: [['windSpeed', 'Geschwindigkeit'], ['windGust', 'Böen']] },
-  { cls: 'card-rose', title: 'Windrichtung', icon: 'compass', rows: [['windDirection', 'Wind aus']], rose: true },
+  { cls: 'card-air', title: 'Luft', icon: 'gauge', rows: [['pressure', 'Luftdruck'], ['humidity', 'Luftfeuchte']] },
   { cls: 'card-rain', title: 'Regen', icon: 'rain', rows: [['rainDaily', 'Heute'], ['rainRate', 'Aktuell']] },
   { cls: 'card-sun', title: 'Sonne', icon: 'sun', rows: [['solarRadiation', 'Einstrahlung'], ['uvIndex', 'UV-Index'], ['solarLux', 'Helligkeit']] },
   { cls: 'card-terrace', title: 'Terrasse', icon: 'home', rows: [['terraceTemperature', 'Temperatur'], ['terraceHumidity', 'Luftfeuchte']] },
@@ -71,6 +73,12 @@ function roseSvg(): string {
 }
 const chart = (key: ChartKey): string => `<div class="chart chart-${key}" data-chart="${key}" role="img" hidden><svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path class="area" d=""/><path class="line" d=""/></svg><div class="chart-axis"><span>vor 24 h</span><span class="chart-range"></span><span>jetzt</span></div></div>`;
 
+const cardHtml = (card: CardDef): string => `<article class="card ${card.cls}" data-card>
+        <header><span class="card-icon">${icon(card.icon)}</span><h2>${card.title}</h2></header>
+        ${card.rows.map(([key, label]) => `<button type="button" class="row" data-metric="${key}">${card.rose ? roseSvg() : ''}<span class="row-label">${label}</span><span class="reading" data-reading="${key}">—</span><span class="metric-quality" data-quality="${key}" hidden></span></button>`).join('')}
+        ${card.chart ? chart(card.chart) : ''}
+      </article>`;
+
 app.innerHTML = `
   <main class="dashboard" id="dashboard" aria-label="Wetter am Haus">
     <header class="page-header">
@@ -83,16 +91,14 @@ app.innerHTML = `
       <div class="app-switcher"><button class="icon-button" id="apps-button" type="button" aria-label="Lokale Apps anzeigen" aria-expanded="false" aria-controls="apps-menu">${icon('layers')}</button><div class="apps-menu" id="apps-menu" hidden><p>Lokale Apps</p><div id="apps-list">Wird geladen.</div></div></div>
     </header>
     <section class="cards" id="cards" aria-label="Messwerte">
-      <article class="card scene-card" id="scene-card" aria-label="Illustration: Carport mit Wetterstation und Windsack">
+      <section class="card scene-card" id="scene-card" aria-label="Carport mit Wetterstation und Windsack, Windrichtung und Windstärke">
         <div class="scene-stage" id="scene-stage"></div>
+        ${CARDS.filter((card) => card.panel === 'left').map(cardHtml).join('')}
+        ${CARDS.filter((card) => card.panel === 'right').map(cardHtml).join('')}
         <span class="scene-hint">Der Windsack zeigt die Windstärke</span>
         <button type="button" class="motion-button" id="motion-button" aria-pressed="true">Animation an</button>
-      </article>
-      ${CARDS.map((card) => `<article class="card ${card.cls}" data-card>
-        <header><span class="card-icon">${icon(card.icon)}</span><h2>${card.title}</h2></header>
-        ${card.rows.map(([key, label]) => `<button type="button" class="row" data-metric="${key}">${card.rose ? roseSvg() : ''}<span class="row-label">${label}</span><span class="reading" data-reading="${key}">—</span><span class="metric-quality" data-quality="${key}" hidden></span></button>`).join('')}
-        ${card.chart ? chart(card.chart) : ''}
-      </article>`).join('')}
+      </section>
+      ${CARDS.filter((card) => !card.panel).map(cardHtml).join('')}
       <p class="empty-note" id="empty-note" hidden>Dem Wetter-Datendienst sind keine Sensoren zugeordnet.</p>
     </section>
     <footer class="page-footer"><p id="data-note">Warte auf den ersten authentifizierten Snapshot. Fehlende Messwerte werden nicht durch Null ersetzt.</p></footer>
@@ -324,7 +330,7 @@ function paintCharts(): void {
     target.hidden = false;
     const values = points.map((point) => point[1]);
     const low = Math.min(...values), high = Math.max(...values);
-    const span = Math.max(high - low, key === 'pressure' ? 2 : 1), middle = (low + high) / 2;
+    const span = Math.max(high - low, 1), middle = (low + high) / 2;
     const min = middle - span * 0.55, max = middle + span * 0.55;
     const first = points[0]![0], last = points[points.length - 1]![0];
     const x = (time: number): number => (time - first) / (last - first || 1) * 200;
