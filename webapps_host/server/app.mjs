@@ -224,11 +224,12 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
     }
     try {
       const root = await realpath(directory), asset = await realpath(path.join(root, decoded));
-      if (!asset.startsWith(root + path.sep)) return res.sendStatus(403);
-      const extension = path.extname(asset);
+      const relative = path.relative(root, asset);
+      if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return res.sendStatus(403);
+      const extension = path.extname(relative);
       if (!/^(?:\.html|\.js|\.css|\.json|\.png|\.jpe?g|\.webp|\.svg|\.ico|\.woff2?|\.ttf|\.glb|\.gltf|\.bin)$/i.test(extension)) return res.sendStatus(404);
       res.setHeader('Cache-Control', extension === '.html' ? 'no-store' : 'public, max-age=31536000, immutable');
-      res.sendFile(asset);
+      res.sendFile(relative, { root });
     } catch (error) { if (error.code === 'ENOENT') res.sendStatus(404); else next(error); }
   });
   app.use((_req, res) => res.sendStatus(404));
