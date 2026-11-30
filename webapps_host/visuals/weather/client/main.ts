@@ -287,7 +287,7 @@ async function paintApps(): Promise<void> {
       if (entry.current) { link.setAttribute('aria-current', 'page'); link.className = 'current-app'; }
       return link;
     });
-    if (manage) { const link = document.createElement('a'); link.href = manage; link.textContent = 'Zugänge verwalten'; links.push(link); }
+    if (manage) { const link = document.createElement('a'); link.href = manage; link.textContent = 'Zugänge & Zuordnung'; links.push(link); }
     if (links.length) list.replaceChildren(...links); else list.textContent = 'Keine weiteren Apps verfügbar.';
   } catch { list.textContent = 'App-Liste derzeit nicht verfügbar.'; }
 }

@@ -557,7 +557,7 @@ async function loadApps(): Promise<void> {
     if (session.mode === 'ingress' || session.demo) {
       const manage = document.createElement('a');
       manage.href = new URL('admin/', hostBase).href;
-      manage.textContent = 'Zugänge verwalten';
+      manage.textContent = 'Zugänge & Zuordnung';
       list.append(manage);
     }
     if (!list.childElementCount) list.textContent = 'Keine weiteren Apps verfügbar.';

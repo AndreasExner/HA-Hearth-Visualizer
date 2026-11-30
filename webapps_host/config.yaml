@@ -1,5 +1,5 @@
 name: Hearth Visualizer
-version: "0.3.0"
+version: "0.4.0"
 slug: webapps_host
 description: Mehrere unabhängige Visuals mit gemeinsamem lesenden HA-Datendienst
 url: https://github.com/AndreasExner/HA-Hearth-Visualizer
@@ -24,12 +24,10 @@ map:
   - type: app_config
     read_only: false
 options:
-  battery_positive: unknown
   allowed_frame_origins:
     - http://192.168.66.20:8099
     - http://192.168.66.20:8123
 schema:
-  battery_positive: list(unknown|charge|discharge)
   allowed_frame_origins:
     - url
 watchdog: "http://[HOST]:8099/health"

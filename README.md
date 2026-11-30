@@ -17,7 +17,7 @@ Das Token gibt ausschließlich die lesende Anzeige frei (optional nur ein Visual
 
 Die App erkennt einen iframe selbstständig. Zielgröße im Hearth-Inhaltsbereich: etwa **620 × 690 CSS-Pixel**. Alle wesentlichen Messwerte bleiben dort ohne interne Hauptseiten-Scrollleiste sichtbar. Details öffnen per Antippen. Zum direkten Testen: `apps/energy/?view=embedded`.
 
-HTTP ausschließlich im vertrauenswürdigen LAN verwenden; HTTPS wird empfohlen. Bei HTTPS-Hearth auch die App per HTTPS anbieten. Keine Internet-Portfreigaben oder deaktivierten Schutzmodus nötig. Der Supervisorzugang bleibt serverseitig; die Browser-API bietet **nur Anzeige**, keine HA-Aktionen. Die voreingestellten Sensoren/Adressen stammen aus der Installation des Repository-Eigentümers und sind bei anderen Häusern anzupassen.
+HTTP ausschließlich im vertrauenswürdigen LAN verwenden; HTTPS wird empfohlen. Bei HTTPS-Hearth auch die App per HTTPS anbieten. Keine Internet-Portfreigaben oder deaktivierten Schutzmodus nötig. Der Supervisorzugang bleibt serverseitig; die Browser-API bietet **nur Anzeige**, keine HA-Aktionen. Die voreingestellten Sensoren stammen aus der Installation des Repository-Eigentümers. Sie lassen sich in der App unter **Zugänge & Zuordnung → Zuordnung** (nur HA-Administratoren, über Ingress) anpassen: Sensorsuche mit Einheitenprüfung, mehrere Sensoren nur bei Leistung/Energie (Summe), eigene Aktualitätsgrenze, Vorzeichen von Speicher und Netz. Änderungen gelten sofort ohne Neustart, die letzten zehn Stände bleiben wiederherstellbar. Nicht zugeordnete Messwerte blenden ihre Karte aus.
 
 ## Updates und Daten
 

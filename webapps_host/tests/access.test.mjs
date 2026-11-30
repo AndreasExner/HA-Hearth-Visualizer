@@ -38,7 +38,7 @@ test('tokens are stored only as hashes, survive restart, can be scoped, expire a
     assert.equal(store.fromCookie(cookie).id, first.id);
     const [id, exp, signature] = cookie.split('.');
     assert.equal(store.fromCookie(`${id}.${Number(exp) + 1}.${signature}`), null);
-    assert.equal(store.fromCookie(`${id}.${exp}.${signature.slice(0, -1)}A`), null);
+    assert.equal(store.fromCookie(`${id}.${exp}.${signature.startsWith('A') ? 'B' : 'A'}${signature.slice(1)}`), null);
     assert.equal(store.fromCookie('garbage'), null);
     clock += 399 * 24 * 3600_000; assert.equal(store.fromCookie(cookie)?.id, first.id);
     clock += 2 * 24 * 3600_000; assert.equal(store.fromCookie(cookie), null);

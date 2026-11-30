@@ -1,14 +1,19 @@
 import { readMetrics, validateMetrics } from '../sensors.mjs';
 
-const metric = (unit, required = false) => ({ unit, required });
+const metric = (unit, label, required = false) => ({ unit, label, required });
 
 export const energy = {
   id: 'energy',
+  title: 'Energie',
   // Only these three are needed for the house total; every other card disappears when unmapped.
   metrics: {
-    pv: metric('W', true), inverter: metric('W', true), grid: metric('W', true),
-    batterySoc: metric('%'), batteryPower: metric('W'), heatPump: metric('W'),
-    wallboxCarport: metric('W'), wallboxAnbau: metric('W'), dailyYield: metric('kWh'), peak: metric('W'),
+    pv: metric('W', 'PV · DC', true), inverter: metric('W', 'Wechselrichter · AC', true), grid: metric('W', 'Netz', true),
+    batterySoc: metric('%', 'Speicher'), batteryPower: metric('W', 'Speicherleistung'), heatPump: metric('W', 'Wärmepumpe'),
+    wallboxCarport: metric('W', 'Wallbox Carport'), wallboxAnbau: metric('W', 'Wallbox Anbau'), dailyYield: metric('kWh', 'Wechselrichter-Tagesertrag'), peak: metric('W', 'AC-Tagesspitze'),
+  },
+  settings: {
+    batteryPositive: { label: 'Speicherleistung: positiver Wert bedeutet', options: { unknown: 'Unbekannt (keine Richtung anzeigen)', charge: 'Laden', discharge: 'Entladen' } },
+    gridPositive: { label: 'Netzleistung: positiver Wert bedeutet', options: { export: 'Einspeisung', import: 'Netzbezug' } },
   },
   demo: { pv: 5800, inverter: 3900, batterySoc: 64, batteryPower: 1700, grid: 250, heatPump: 1350, wallboxCarport: 1100, wallboxAnbau: 0, dailyYield: 18.7, peak: 6800 },
 

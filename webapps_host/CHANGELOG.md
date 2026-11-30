@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.4.0
+
+- **Mapping-Editor** unter „Zugänge & Zuordnung → Zuordnung“ (Ingress, nur HA-Administratoren): Sensorsuche mit Einheitenprüfung und aktuellem Wert, Aktualitätsgrenze je Messwert, Vorzeichen für Speicher und Netz, Verlauf der letzten zehn Stände mit Wiederherstellen. Änderungen gelten sofort, kein Neustart.
+- Mehrere Sensoren je Messwert nur noch bei Leistung/Energie (Summe); Temperatur, Feuchte, Druck usw. nehmen genau einen Sensor.
+- Die App-Option `battery_positive` entfällt; das Vorzeichen wird im Editor gesetzt (Standard „Unbekannt“, wie bisher).
+- Aktualitätsgrenzen über 7 Tage werden abgelehnt.
+
 ## 0.3.0
 
 - Neues Visual **Wetter**: schlichte Karten für Temperatur (gefühlt, Taupunkt), Wind (Kompass, Böen), Regen, Luft, Sonne (Einstrahlung, UV, Helligkeit) und Terrasse. Nur Stationswerte, keine Vorhersage.

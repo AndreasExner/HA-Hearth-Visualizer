@@ -4,14 +4,16 @@ import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry, SAFE_ID, SAFE_VERSION } from './releases.mjs';
 import { ACCESS_COOKIE, COOKIE_SECONDS, AccessError } from './access.mjs';
-import { hasDataset } from './datasets/index.mjs';
+import { hasDataset, DATASETS } from './datasets/index.mjs';
+import { MappingError } from './mappings.mjs';
+import { UNITS, maxEntities } from './sensors.mjs';
 
 function cookie(req) { return new RegExp(`(?:^|;\\s*)${ACCESS_COOKIE}=([A-Za-z0-9_.-]{1,120})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1]; }
 // Only entry documents may redeem a token, so a redirect can never leave the host.
 const ENTRY = /^\/(?:apps\/([a-z][a-z0-9-]{0,47})\/(?:r\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\/index\.html)?)?$/;
 
 /** LAN access needs a per-device token; Ingress relies on the Home Assistant login. */
-export function createApplication({ dataDir, getSnapshot, subscribe, access = null, isAdmin = async () => false, demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
+export function createApplication({ dataDir, getSnapshot, subscribe, access = null, mappings = null, listEntities = async () => [], isAdmin = async () => false, demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
   const app = express(), failures = new Map();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -32,7 +34,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, access = nu
     }
     next();
   });
-  app.use(express.json({ limit: '2kb', strict: true }));
+  app.use(express.json({ limit: '32kb', strict: true }));
   const identify = req => {
     if (ingress || demo) return { ok: true };
     const record = access?.fromCookie(cookie(req));
@@ -65,25 +67,81 @@ export function createApplication({ dataDir, getSnapshot, subscribe, access = nu
   app.get('/api/session', (req, res) => res.json({ authenticated: auth(req), mode: ingress ? 'ingress' : 'lan', demo }));
   app.use('/api', (req, res, next) => auth(req) ? next() : res.sendStatus(401));
 
-  if (access && (ingress || demo)) {
+  if ((access || mappings) && (ingress || demo)) {
     const adminDir = path.join(path.dirname(fileURLToPath(import.meta.url)), 'admin');
     const requireAdmin = async (req, res, next) => {
       if (demo) return next();
       const userId = req.get('x-remote-user-id');
       try { if (userId && await isAdmin(userId)) return next(); } catch { return res.status(503).json({ error: 'Die Administratorprüfung ist nicht möglich.' }); }
-      res.status(403).json({ error: 'Nur Home-Assistant-Administratoren dürfen Zugänge verwalten.' });
+      res.status(403).json({ error: 'Nur Home-Assistant-Administratoren dürfen die Verwaltung nutzen.' });
     };
     app.get('/admin/', (_req, res) => res.sendFile(path.join(adminDir, 'index.html')));
     app.get('/admin/admin.js', (_req, res) => res.sendFile(path.join(adminDir, 'admin.js')));
-    app.get('/api/access', requireAdmin, async (_req, res) => {
-      res.json({ tokens: access.list(), visuals: (await loadRegistry(dataDir)).map(({ id, name }) => ({ id, name })) });
-    });
-    app.post('/api/access', requireAdmin, async (req, res) => {
-      const known = new Set((await loadRegistry(dataDir)).map(visual => visual.id));
-      try { res.status(201).json(await access.create({ name: req.body?.name, visuals: req.body?.visuals ?? [], known })); }
-      catch (error) { if (error instanceof AccessError) return res.status(error.status).json({ error: error.message }); throw error; }
-    });
-    app.delete('/api/access/:id', requireAdmin, async (req, res) => res.sendStatus(await access.revoke(req.params.id) ? 204 : 404));
+    if (access) {
+      app.get('/api/access', requireAdmin, async (_req, res) => {
+        res.json({ tokens: access.list(), visuals: (await loadRegistry(dataDir)).map(({ id, name }) => ({ id, name })) });
+      });
+      app.post('/api/access', requireAdmin, async (req, res) => {
+        const known = new Set((await loadRegistry(dataDir)).map(visual => visual.id));
+        try { res.status(201).json(await access.create({ name: req.body?.name, visuals: req.body?.visuals ?? [], known })); }
+        catch (error) { if (error instanceof AccessError) return res.status(error.status).json({ error: error.message }); throw error; }
+      });
+      app.delete('/api/access/:id', requireAdmin, async (req, res) => res.sendStatus(await access.revoke(req.params.id) ? 204 : 404));
+    }
+    if (mappings) {
+      const compatible = (metric, entity) => Object.hasOwn(UNITS[metric.unit], entity.unit);
+      const refuse = (res, error) => {
+        if (error instanceof MappingError) return res.status(error.status).json({ error: error.message });
+        throw error;
+      };
+      app.get('/admin/mapping/', (_req, res) => res.sendFile(path.join(adminDir, 'mapping.html')));
+      app.get('/admin/mapping.js', (_req, res) => res.sendFile(path.join(adminDir, 'mapping.js')));
+      app.get('/api/mapping', requireAdmin, async (_req, res) => {
+        let known = null;
+        try { known = new Map((await listEntities()).map(entity => [entity.entityId, entity])); } catch { /* the editor still works without Home Assistant */ }
+        res.json({
+          haAvailable: known !== null,
+          datasets: Object.entries(DATASETS).map(([id, spec]) => {
+            const mapping = mappings.get(id);
+            return {
+              id, title: spec.title,
+              settings: Object.entries(spec.settings ?? {}).map(([key, setting]) => ({ key, label: setting.label, options: setting.options, value: mapping[key] })),
+              metrics: Object.entries(spec.metrics).map(([key, metric]) => {
+                const definition = mapping.metrics[key];
+                return {
+                  key, label: metric.label, unit: metric.unit, required: metric.required, maxEntities: maxEntities(metric.unit), staleAfterSeconds: definition?.staleAfterSeconds ?? null,
+                  entities: (definition?.entityIds ?? []).map(entityId => {
+                    const entity = known?.get(entityId);
+                    return { entityId, found: known ? !!entity : null, name: entity?.name ?? '', unit: entity?.unit ?? '', state: entity?.state ?? '', compatible: entity ? compatible(metric, entity) : null };
+                  }),
+                };
+              }),
+            };
+          }),
+        });
+      });
+      app.get('/api/mapping/:id/entities', requireAdmin, async (req, res) => {
+        const metric = Object.hasOwn(DATASETS, req.params.id) ? DATASETS[req.params.id].metrics[String(req.query.metric)] : null;
+        if (!metric) return res.status(404).json({ error: 'Unbekannter Messwert.' });
+        const query = String(req.query.q ?? '').toLowerCase().slice(0, 80);
+        let list;
+        try { list = await listEntities(); } catch { return res.status(503).json({ error: 'Home Assistant ist nicht erreichbar.' }); }
+        res.json(list
+          .filter(entity => !query || entity.entityId.includes(query) || entity.name.toLowerCase().includes(query))
+          .map(entity => ({ ...entity, compatible: compatible(metric, entity) }))
+          .sort((a, b) => Number(b.compatible) - Number(a.compatible) || a.entityId.localeCompare(b.entityId))
+          .slice(0, 40));
+      });
+      app.put('/api/mapping/:id', requireAdmin, async (req, res) => {
+        try { res.json({ changed: await mappings.edit(req.params.id, req.body, req.get('x-remote-user-name')) }); } catch (error) { refuse(res, error); }
+      });
+      app.get('/api/mapping/:id/history', requireAdmin, async (req, res) => {
+        try { res.json(await mappings.history(req.params.id)); } catch (error) { refuse(res, error); }
+      });
+      app.post('/api/mapping/:id/restore', requireAdmin, async (req, res) => {
+        try { res.json({ changed: await mappings.restore(req.params.id, req.body?.name, req.get('x-remote-user-name')) }); } catch (error) { refuse(res, error); }
+      });
+    }
   }
 
   app.get('/api/apps', async (req, res) => {

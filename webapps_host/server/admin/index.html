@@ -10,6 +10,9 @@
     body { margin: 0; padding: 24px 16px; }
     main { max-width: 760px; margin: 0 auto; }
     h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.04em; }
+    nav { display: flex; gap: 14px; font-size: 13px; margin-bottom: 14px; }
+    nav a { color: #155f55; }
+    nav a[aria-current] { color: #203f38; font-weight: 650; text-decoration: none; }
     h2 { font-size: 15px; margin: 0 0 12px; }
     p { line-height: 1.55; font-size: 13px; color: #5b6e58; margin: 0 0 12px; }
     section { background: #fcfbf7; border: 1px solid #e5e6dc; border-radius: 14px; padding: 18px; margin-top: 16px; }
@@ -33,6 +36,7 @@
 </head>
 <body>
   <main>
+    <nav aria-label="Verwaltung"><a href="./" aria-current="page">Zugänge</a><a href="mapping/">Zuordnung</a></nav>
     <h1>Zugänge für Anzeigegeräte</h1>
     <p>Jedes Wandtablet oder Display bekommt einen eigenen, rein lesenden Link. Ein Link kann jederzeit einzeln widerrufen werden. Er ersetzt das frühere Passwort.</p>
     <p id="status" role="status" aria-live="polite"></p>

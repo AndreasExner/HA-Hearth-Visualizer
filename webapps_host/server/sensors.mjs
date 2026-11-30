@@ -14,6 +14,9 @@ export const UNITS = {
   UV: { '': 1, UV: 1, 'UV index': 1, UVI: 1 },
 };
 const RANGES = { '%': [0, 100], '°': [0, 360] };
+/** Several sensors are summed, which only makes sense for power and energy. */
+export const SUMMABLE = new Set(['W', 'kWh']);
+export const maxEntities = unit => SUMMABLE.has(unit) ? 6 : 1;
 export const STATUSES = new Set(['ok', 'missing', 'unavailable', 'unknown', 'invalid', 'stale']);
 
 /** Validate a mapping against the dataset's metric contract: allowed keys, fixed units, required keys.
@@ -25,7 +28,8 @@ export function validateMetrics(mapping, dataset) {
     if (!spec) throw new Error(`Unbekannter Messwert: ${key}`);
     if (value?.unit !== spec.unit || !UNITS[value.unit] || !Array.isArray(value.entityIds) || value.entityIds.some(id => !/^sensor\.[a-z0-9_]+$/.test(id))) throw new Error(`Ungültiger Messwert: ${key}`);
     if (!value.entityIds.length && spec.required) throw new Error(`Pflichtzuordnung fehlt: ${key}`);
-    if (value.staleAfterSeconds !== undefined && (!Number.isFinite(value.staleAfterSeconds) || value.staleAfterSeconds < 30)) throw new Error('Ungültige Aktualitätsgrenze');
+    if (value.entityIds.length > maxEntities(spec.unit)) throw new Error(`Nur ${maxEntities(spec.unit)} Sensor erlaubt: ${key}`);
+    if (value.staleAfterSeconds !== undefined && (!Number.isFinite(value.staleAfterSeconds) || value.staleAfterSeconds < 30 || value.staleAfterSeconds > 604_800)) throw new Error('Ungültige Aktualitätsgrenze');
   }
   for (const [key, spec] of Object.entries(dataset.metrics)) {
     if (spec.required && !mapping.metrics[key]) throw new Error(`Pflichtzuordnung fehlt: ${key}`);
