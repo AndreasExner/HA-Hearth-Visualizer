@@ -1,0 +1,50 @@
+@charset "UTF-8";
+
+.cards { flex: 1; display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); grid-auto-rows: min-content; gap: 12px; align-content: start; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px 10px; display: flex; flex-direction: column; min-width: 0; }
+.card > header { display: flex; align-items: center; gap: 9px; margin-bottom: 4px; min-height: 44px; }
+.card h2 { font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-weight: 700; color: #6c7966; flex: 1; }
+.card-icon { width: 29px; height: 29px; border-radius: 9px; background: #edf1e6; color: #557e6f; display: grid; place-items: center; flex: 0 0 auto; }
+.card-icon svg { width: 16px; height: 16px; }
+
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; width: 100%; text-align: left; border: 0; border-top: 1px solid #eceee3; background: transparent; padding: 7px 2px; border-radius: 0; }
+.row:first-of-type { border-top: 0; }
+.row:hover { background: #f4f6ec; }
+.row-label { font-size: 11px; color: #71796d; }
+.row .reading { font-size: 16px; }
+.row.primary { display: block; border-top: 0; padding: 2px 2px 8px; }
+.row.primary .reading { font-size: 34px; letter-spacing: -0.06em; margin-top: 3px; }
+.row.primary .reading small { font-size: 14px; }
+.row.primary + .row { border-top: 1px solid #eceee3; }
+.row .metric-quality { flex-basis: 100%; margin-top: 0; }
+
+.compass { width: 44px; height: 44px; flex: 0 0 auto; fill: none; stroke: #c5cbb9; stroke-width: 1.2; }
+.compass text { fill: #8d9684; stroke: none; font-size: 8px; text-anchor: middle; dominant-baseline: central; }
+.compass .north { fill: #52774d; font-weight: 700; }
+.compass .needle { transform-origin: 32px 32px; transform-box: view-box; transition: transform 0.6s ease; }
+.compass .needle path { fill: #155f55; stroke: none; }
+.compass[data-status="stale"] .needle path { fill: #b3a477; }
+.compass[data-status="missing"] .needle path { fill: #c8cfbd; }
+
+.empty-note { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 24px; text-align: center; background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+@media (max-width: 760px) { .cards { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
+
+/* Hearth frames: tighter cards so six of them fit around 620 x 690 without scrolling. */
+.embedded .dashboard { padding: 8px 10px 6px; gap: 8px; min-height: 0; }
+.embedded .page-header { min-height: 40px; gap: 9px; }
+.embedded .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+.embedded .heading .eyebrow, .embedded .header-subline { display: none; }
+.embedded h1 { font-size: clamp(15px, 3.1vw, 21px); letter-spacing: -0.045em; line-height: 1.12; }
+.embedded .app-switcher > .icon-button { width: 44px; height: 44px; }
+.embedded .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.embedded .card { padding: 9px 11px 5px; border-radius: 14px; }
+.embedded .card > header { margin-bottom: 4px; }
+.embedded .card-icon { width: 24px; height: 24px; border-radius: 8px; }
+.embedded .card-icon svg { width: 14px; height: 14px; }
+.embedded .compass { width: 34px; height: 34px; }
+.embedded .row { padding: 5px 2px; min-height: 30px; }
+.embedded .row.primary { padding-bottom: 5px; }
+.embedded .row.primary .reading { font-size: 28px; }
+.embedded .row .reading { font-size: 14px; }
+.embedded .page-footer p { font-size: 8px; }

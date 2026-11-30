@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { WebSocketServer } from 'ws';
 import { connectHomeAssistant } from '../server/ha.mjs';
-import { readSensor } from '../server/telemetry.mjs';
+import { readSensor } from '../server/sensors.mjs';
 
 test('HA client only reads and filters states, buffers initial updates', async () => {
   const server = new WebSocketServer({port:0,host:'127.0.0.1'});

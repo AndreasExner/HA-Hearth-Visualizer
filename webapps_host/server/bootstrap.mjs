@@ -76,9 +76,23 @@ export async function initializeData(dataDir, seedDir, mappingFile) {
   // Legacy installations without a baseline keep their selected frontends.
   await atomicWrite(baselinePath, JSON.stringify(nextBaseline, null, 2));
   const configFile = path.join(dataDir, 'energy.json');
-  try { await access(configFile); } catch (error) {
-    if (error.code !== 'ENOENT') throw error;
-    await atomicWrite(configFile, await readFile(mappingFile));
-  }
+  if (mappingFile) await seedFile(configFile, mappingFile);
   return configFile;
+}
+
+async function seedFile(target, source) {
+  try { await access(target); } catch (error) {
+    if (error.code !== 'ENOENT') throw error;
+    await atomicWrite(target, await readFile(source));
+  }
+}
+
+/** Each dataset keeps its mapping as `<dataDir>/<id>.json`, seeded once; user edits are never overwritten. */
+export async function seedMappings(dataDir, configDir, datasetIds) {
+  const files = {};
+  for (const id of datasetIds) {
+    files[id] = path.join(dataDir, `${id}.json`);
+    await seedFile(files[id], path.join(configDir, `${id}.json`));
+  }
+  return files;
 }

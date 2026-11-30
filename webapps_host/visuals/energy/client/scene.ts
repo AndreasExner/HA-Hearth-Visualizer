@@ -412,6 +412,7 @@ export class EnergyScene {
         else direction = value > 0 ? 1 : 0;
       }
       flow.direction = direction;
+      flow.tube.visible = !snapshot || flow.key in snapshot.metrics;
       flow.tube.material.color.copy(direction ? flow.color : new THREE.Color('#a8b5ad'));
       flow.tube.material.opacity = direction ? (flow.estimated ? 0.48 : 0.75) : 0.3;
       flow.arrow.visible = direction !== 0;

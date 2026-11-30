@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "weather",
+  "name": "Wetterstation",
+  "metrics": {
+    "temperature": { "label": "Außentemperatur", "unit": "°C", "entityIds": ["sensor.gw2000a_outdoor_temperature"] },
+    "feelsLike": { "label": "Gefühlte Temperatur", "unit": "°C", "entityIds": ["sensor.garten_gw2000a_feels_like_temperature"] },
+    "dewPoint": { "label": "Taupunkt", "unit": "°C", "entityIds": ["sensor.gw2000a_dewpoint"] },
+    "humidity": { "label": "Luftfeuchte", "unit": "%", "entityIds": ["sensor.gw2000a_humidity"] },
+    "pressure": { "label": "Luftdruck", "unit": "hPa", "entityIds": ["sensor.gw2000a_relative_pressure"], "detail": "Auf Meereshöhe bezogener (relativer) Luftdruck." },
+    "windSpeed": { "label": "Windgeschwindigkeit", "unit": "km/h", "entityIds": ["sensor.garten_gw2000a_wind_speed"] },
+    "windGust": { "label": "Windböen", "unit": "km/h", "entityIds": ["sensor.garten_gw2000a_wind_gust"] },
+    "windDirection": { "label": "Windrichtung", "unit": "°", "entityIds": ["sensor.garten_gw2000a_wind_direction_10m_avg"], "detail": "Gleitender Mittelwert der letzten 10 Minuten; 0° = Nord, 90° = Ost." },
+    "rainRate": { "label": "Regenrate", "unit": "mm/h", "entityIds": ["sensor.gw2000a_rain_rate"] },
+    "rainDaily": { "label": "Regen heute", "unit": "mm", "entityIds": ["sensor.gw2000a_daily_rain_rate"], "staleAfterSeconds": 86400, "detail": "Tagessumme der Wetterstation." },
+    "solarRadiation": { "label": "Sonneneinstrahlung", "unit": "W/m²", "entityIds": ["sensor.garten_gw2000a_solar_radiation"] },
+    "solarLux": { "label": "Beleuchtungsstärke", "unit": "lx", "entityIds": ["sensor.garten_gw2000a_solar_lux"] },
+    "uvIndex": { "label": "UV-Index", "unit": "UV", "entityIds": ["sensor.garten_gw2000a_uv_index"] },
+    "terraceTemperature": { "label": "Terrasse · Temperatur", "unit": "°C", "entityIds": ["sensor.garten_gw2000a_temperature_2"] },
+    "terraceHumidity": { "label": "Terrasse · Luftfeuchte", "unit": "%", "entityIds": ["sensor.garten_gw2000a_humidity_2"] }
+  }
+}

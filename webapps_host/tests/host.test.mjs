@@ -172,12 +172,13 @@ test('multiple visuals share an explicit dataset, static and unknown contracts h
   let server;
   try {
     await makeRelease(root,'energy','v1','energy'); await makeRelease(root,'energy-table','v1','energy');
-    await makeRelease(root,'static-visual','v1'); await makeRelease(root,'unknown-data','v1','weather');
-    await registry(root,{energy:'v1','energy-table':'v1','static-visual':'v1','unknown-data':'v1'});
+    await makeRelease(root,'static-visual','v1'); await makeRelease(root,'unknown-data','v1','forecast'); await makeRelease(root,'weather','v1','weather');
+    await registry(root,{energy:'v1','energy-table':'v1','static-visual':'v1','unknown-data':'v1',weather:'v1'});
     server=createApplication({dataDir:root,demo:true,getSnapshot:id=>({appId:id}),subscribe:()=>()=>{}}).listen(0,'127.0.0.1');
     await new Promise(r=>server.once('listening',r));
     const base=`http://127.0.0.1:${server.address().port}`;
     assert.deepEqual(await (await fetch(base+'/api/apps/energy-table/snapshot')).json(),{appId:'energy'});
+    assert.deepEqual(await (await fetch(base+'/api/apps/weather/snapshot')).json(),{appId:'weather'});
     for(const id of ['static-visual','unknown-data','missing']) assert.equal((await fetch(`${base}/api/apps/${id}/snapshot`)).status,404);
     const stream=await fetch(base+'/api/apps/energy-table/events');
     const reader=stream.body.getReader(); const chunk=await reader.read();

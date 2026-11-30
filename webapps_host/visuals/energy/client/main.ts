@@ -80,8 +80,8 @@ app.innerHTML = `
             ${label('batteryPower', 'Batteriespeicher', 'battery', 'label-battery')}
             ${label('grid', 'Stromnetz', 'grid', 'label-grid')}
             ${label('heatPump', 'Wärmepumpe', 'heat', 'label-heat')}
-            ${label('wallboxCarport', 'Carport', 'car', 'label-carport')}
-            ${label('wallboxAnbau', 'Anbau · EV9', 'car', 'label-anbau')}
+            ${label('wallboxCarport', 'Wallbox Carport', 'car', 'label-carport')}
+            ${label('wallboxAnbau', 'Wallbox Anbau', 'car', 'label-anbau')}
           </div>
           <div class="scene-loading" id="scene-loading"><span class="loading-spinner" aria-hidden="true"></span>3D-Ansicht wird vorbereitet</div>
           <div class="numeric-fallback" id="numeric-fallback" hidden>
@@ -90,7 +90,7 @@ app.innerHTML = `
           </div>
           <span class="scene-hint" id="scene-hint">Schematische Darstellung · zum Drehen ziehen</span>
         </div>
-        <div class="scene-toolbar"><div class="legend" aria-label="Energiefarben"><span><i class="dot-pv"></i>PV · DC</span><span><i class="dot-battery"></i>Speicher</span><span><i class="dot-grid"></i>Netz</span><span><i class="dot-load"></i>AC-Bus</span></div>
+        <div class="scene-toolbar"><div class="legend" aria-label="Energiefarben"><span><i class="dot-pv"></i>PV · DC</span><span id="legend-battery"><i class="dot-battery"></i>Speicher</span><span><i class="dot-grid"></i>Netz</span><span><i class="dot-load"></i>AC-Bus</span></div>
           <div class="scene-controls" aria-label="Ansichtssteuerung">
             <button type="button" class="icon-button rotate-button" id="rotate-left" aria-label="Haus nach links drehen">${icon('chevron')}</button>
             <button type="button" class="icon-button rotate-button" id="rotate-right" aria-label="Haus nach rechts drehen">${icon('chevron')}</button>
@@ -105,11 +105,11 @@ app.innerHTML = `
         <div class="loads-heading"><h2>Verbrauch im Detail</h2><span>In Gesamtlast enthalten</span></div>
         <div class="load-list">
           ${load('heatPump', 'Wärmepumpe', 'L1 + L2 + L3', 'heat')}
-          ${load('wallboxCarport', 'Carport', 'Gemessene AC-Ladeleistung', 'car')}
-          ${load('wallboxAnbau', 'Anbau · EV9', 'Fahrzeugwert · Schätzung', 'car', true)}
+          ${load('wallboxCarport', 'Wallbox Carport', 'Gemessene AC-Ladeleistung', 'car')}
           ${load('houseOther', 'Übriges Haus', 'Restlast · Schätzung', 'home', true)}
+          ${load('wallboxAnbau', 'Wallbox Anbau', 'Fahrzeugwert', 'car', true)}
         </div>
-        <p class="measurement-note">${icon('info')}Teilwerte nicht zur Gesamtlast addieren. Restlast und EV9 sind Schätzungen.</p>
+        <p class="measurement-note">${icon('info')}<span id="measurement-note">Teilwerte nicht zur Gesamtlast addieren. Restlast und EV9 sind Schätzungen.</span></p>
       </aside>
     </div>
 
@@ -242,7 +242,7 @@ function metricCaption(key: MetricKey): string {
     return value === 0 ? 'Kein Nettofluss' : value !== null && value > 0 ? 'Laden · Hybrid → Speicher' : 'Entladen · Speicher → Hybrid';
   }
   if (key === 'pv') return 'DC · Dachanlage';
-  if (key === 'wallboxAnbau') return 'Fahrzeugwert · Schätzung';
+  if (key === 'wallboxAnbau') return 'Fahrzeugwert';
   if (key === 'heatPump') return 'AC · Summe der 3 Phasen';
   if (key === 'wallboxCarport') return 'Gemessene AC-Leistung';
   return metric.estimated ? 'Schätzung' : 'Aktuell';
@@ -285,8 +285,32 @@ function paintFlows(): void {
   element('flow-battery').textContent = !snapshot?.batteryDirectionConfirmed ? 'Speicher ↔ Hybrid · Richtung unbestätigt' : battery === null ? 'Speicher ↔ Hybrid · keine aktuellen Daten' : battery === 0 ? 'Speicher · kein Nettofluss' : battery > 0 ? 'Hybrid → Speicher · Laden' : 'Speicher → Hybrid · Entladen';
 }
 
+function isMapped(key: string): boolean {
+  return !snapshot || key in snapshot.metrics;
+}
+
+// A metric absent from the snapshot has no mapping in the host: its cards disappear instead of showing a gap.
+function applyAvailability(): void {
+  for (const target of document.querySelectorAll<HTMLElement>('[data-detail]')) target.hidden = !isMapped(target.dataset.detail ?? '');
+  element('legend-battery').hidden = element('flow-battery').hidden = !isMapped('batteryPower');
+  element('measurement-note').textContent = isMapped('wallboxAnbau') ? 'Teilwerte nicht zur Gesamtlast addieren. Restlast und EV9 sind Schätzungen.' : 'Teilwerte nicht zur Gesamtlast addieren. Die Restlast ist eine Schätzung.';
+  const stats = Array.from(document.querySelectorAll<HTMLElement>('.summary-stat'));
+  const shown = stats.filter((stat) => !stat.hidden).length;
+  const strip = element('dashboard').querySelector<HTMLElement>('.overview-strip');
+  if (!strip) return;
+  if (shown > 0 && shown < stats.length) {
+    strip.style.setProperty('--strip-columns', `repeat(${shown}, minmax(0, 1fr))`);
+    strip.style.setProperty('--strip-count', String(shown));
+  } else {
+    strip.style.removeProperty('--strip-columns');
+    strip.style.removeProperty('--strip-count');
+  }
+  strip.hidden = shown === 0;
+}
+
 function render(): void {
   paintConnection();
+  applyAvailability();
   for (const target of readings) {
     const key = target.dataset.reading as MetricKey;
     writeReading(target, displayMetric(key), target.dataset.absolute === 'true');
@@ -294,17 +318,17 @@ function render(): void {
   for (const target of qualities) {
     const key = target.dataset.quality as MetricKey;
     const metric = displayMetric(key);
-    target.textContent = !snapshot ? 'Warte auf Daten' : metric.status === 'ok' ? metric.estimated ? 'Aktuell · geschätzt' : 'Aktuell' : STATUS_LABELS[metric.status];
+    target.textContent = !snapshot ? 'Warte auf Daten' : metric.status === 'ok' ? metric.estimated && key !== 'wallboxAnbau' ? 'Aktuell · geschätzt' : 'Aktuell' : STATUS_LABELS[metric.status];
     target.dataset.status = metric.status;
   }
   captions.forEach((target) => { target.textContent = metricCaption(target.dataset.caption as MetricKey); });
-  const missingCount = keys.filter((key) => displayMetric(key).status !== 'ok').length;
+  const missingCount = keys.filter((key) => isMapped(key) && displayMetric(key).status !== 'ok').length;
   const note = element('data-note');
   if (invalidPayload) note.textContent = 'Snapshot nicht lesbar. Letzte Werte sind veraltet; es werden keine Ersatzwerte erzeugt.';
   else if (!snapshot) note.textContent = 'Warte auf den ersten authentifizierten Snapshot. Fehlende Messwerte werden nicht durch Null ersetzt.';
   else if (snapshot.connection === 'authentication_failed') note.textContent = 'Der Host meldet einen Authentifizierungsfehler der Datenquelle. Host-Konfiguration prüfen; der Browser benötigt kein HA-Token.';
   else if (!online()) note.textContent = 'Keine aktuellen Daten. Vorhandene Werte zeigen den letzten Snapshot; kein automatischer Wechsel zu Demo.';
-  else note.textContent = `${snapshot.mode === 'demo' ? 'Demonstration · keine realen Live-Messwerte. ' : ''}${missingCount ? `${missingCount} von ${keys.length} Messwerten nicht aktuell. ` : ''}${snapshot.notes[0] ?? 'Messwerte kommen vom lokalen Host. Energiewege zeigen die Topologie, keine exakte PV-Zuteilung.'}`;
+  else note.textContent = `${snapshot.mode === 'demo' ? 'Demonstration · keine realen Live-Messwerte. ' : ''}${missingCount ? `${missingCount} von ${keys.filter(isMapped).length} Messwerten nicht aktuell. ` : ''}${snapshot.notes[0] ?? 'Messwerte kommen vom lokalen Host. Energiewege zeigen die Topologie, keine exakte PV-Zuteilung.'}`;
   paintFlows();
   // Updates happen only for snapshots/status changes, never inside the animation loop.
   scene?.update(snapshot, online());

@@ -4,6 +4,7 @@ import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry, SAFE_ID, SAFE_VERSION } from './releases.mjs';
 import { ACCESS_COOKIE, COOKIE_SECONDS, AccessError } from './access.mjs';
+import { hasDataset } from './datasets/index.mjs';
 
 function cookie(req) { return new RegExp(`(?:^|;\\s*)${ACCESS_COOKIE}=([A-Za-z0-9_.-]{1,120})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1]; }
 // Only entry documents may redeem a token, so a redirect can never leave the host.
@@ -100,7 +101,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, access = nu
     if (!mayView(req, id)) return 'forbidden';
     const dataSource = visual.dataSource ?? (id === 'energy' ? 'energy' : null);
     // Explicit server contract allowlist. Static visuals need no dataset.
-    return dataSource === 'energy' ? dataSource : null;
+    return dataSource && hasDataset(dataSource) ? dataSource : null;
   }
   app.get('/api/apps/:id/snapshot', async (req, res) => {
     const dataset = await datasetFor(req, req.params.id);

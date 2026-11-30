@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { reportingTemplate, parseReports, confirmState } from '../server/reporting.mjs';
-import { readSensor } from '../server/telemetry.mjs';
-import { buildSnapshot } from '../server/telemetry.mjs';
-import { demoStates } from '../server/demo.mjs';
+import { readSensor } from '../server/sensors.mjs';
+import { buildSnapshot as build, demoStates as demo } from '../server/datasets/index.mjs';
+const buildSnapshot=(...args)=>build('energy',...args), demoStates=mapping=>demo('energy',mapping);
 import { readFile } from 'node:fs/promises';
 
 test('metadata template is fixed, scoped to sensor IDs and updates unchanged values each minute', () => {

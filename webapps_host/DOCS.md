@@ -1,6 +1,6 @@
 # Hearth Visualizer · Multi-Visual-Host
 
-Ein kleiner **HA-OS-App-Dienst** für mehrere eigene Webseiten. Die erste App zeigt Haus, PV, Speicher, Netz, zwei Wallboxen und Wärmepumpe als echte isometrische Three.js-Szene. **Rendering erfolgt auf dem iPad/im Browser**, nicht auf dem HA-Mini-PC. Alle Bibliotheken/Assets werden lokal ausgeliefert. Kein Hearth-Fork, keine Cloud-/KI-Inferenz.
+Ein kleiner **HA-OS-App-Dienst** für mehrere eigene Webseiten. Die erste App zeigt Haus, PV, Speicher, Netz, zwei Wallboxen und Wärmepumpe als echte isometrische Three.js-Szene, die zweite ist eine schlichte Wetteranzeige. **Rendering erfolgt auf dem iPad/im Browser**, nicht auf dem HA-Mini-PC. Alle Bibliotheken/Assets werden lokal ausgeliefert. Kein Hearth-Fork, keine Cloud-/KI-Inferenz.
 
 ## Architektur
 
@@ -13,19 +13,21 @@ Ein kleiner **HA-OS-App-Dienst** für mehrere eigene Webseiten. Die erste App ze
 ### Quellcode: ein Ordner pro Visual
 
 - `visuals/<id>/visual.json`: `schemaVersion: 1`, sichere `id` (wie Ordnername), `name`, optional `dataSource`.
-- `visuals/<id>/client/`: eigenes HTML, TypeScript/JavaScript, CSS und ggf. 3D-Code. Energie liegt unter `visuals/energy/client/`.
-- `shared/client/`: gemeinsame Host-URL-/Transport-Helfer. Fachliche UI und Szene bleiben beim jeweiligen Visual.
-- `server/`: gemeinsame Authentifizierung, eine HA-Verbindung, Datendienst und Release-Auslieferung.
-- `config/energy.json`: Sensorzuordnung des Energie-**Datendiensts**, gemeinsam für beliebig viele Energie-Visuals. Bei Erststart nach `/config/energy.json` kopiert; eigene Zuordnung danach nicht überschrieben.
+- `visuals/<id>/client/`: eigenes HTML, TypeScript/JavaScript, CSS und ggf. 3D-Code. Energie liegt unter `visuals/energy/client/`, Wetter unter `visuals/weather/client/`.
+- `shared/client/`: gemeinsame Helfer (`host.ts` URLs/Aktualität, `live.ts` Sitzung und Stream, `snapshot.ts` Snapshot-Parser, `base.css` Basis-Layout). Fachliche UI und Szene bleiben beim jeweiligen Visual.
+- `server/`: gemeinsame Authentifizierung, eine HA-Verbindung, Datendienste (`server/datasets/<id>.mjs`) und Release-Auslieferung.
+- `config/<datendienst>.json`: Sensorzuordnung je **Datendienst** (`energy.json`, `weather.json`), gemeinsam für beliebig viele Visuals dieses Dienstes. Bei Erststart nach `/config/<datendienst>.json` kopiert; eigene Zuordnung danach nicht überschrieben.
 - `build/<id>/`: erzeugte Oberfläche; `bundled/apps/<id>/releases/<version>/`: unabhängig versioniertes Paket.
 
 `npm run build` entdeckt alle Definitionen unter `visuals/`, baut pro Visual einen isolierten Vite-Build und erstellt erst nach vollständiger Validierung die gemeinsame Release-Registry. Kein einzelner Browser-Router, der alle Visuals/3D-Bibliotheken lädt. Eine Wetter-/andere Oberfläche kann andere Bibliotheken nutzen. Der Host ist unabhängig von den Visual-Quellen: sein Container enthält nur Backend und gebaute Releases.
 
-**Visual ≠ Datendienst:** Mehrere Visuals können `dataSource: "energy"` verwenden und damit denselben geschützten Snapshot/SSE-Vertrag bekommen. Manifest-Zuordnung wird serverseitig geprüft; nur implementierte Datendienste sind erlaubt. `appId` im Snapshot benennt den Datendienst. Ohne `dataSource` ist das Visual statisch; seine Daten-API liefert 404. Legacy-Manifest mit `id: "energy"` bleibt kompatibel.
+**Visual ≠ Datendienst:** Mehrere Visuals können dieselbe `dataSource` (`energy`, `weather`) verwenden und damit denselben geschützten Snapshot/SSE-Vertrag bekommen. Manifest-Zuordnung wird serverseitig gegen die Registry in `server/datasets/index.mjs` geprüft; nur implementierte Datendienste sind erlaubt. `appId` im Snapshot benennt den Datendienst. Ohne `dataSource` ist das Visual statisch; seine Daten-API liefert 404. Legacy-Manifest mit `id: "energy"` bleibt kompatibel.
+
+**Datendienst-Vertrag:** Eine Datei in `server/datasets/` legt Messwert-Schlüssel mit fester Einheit, Pflichtwerte, Demowerte und die Snapshot-Berechnung fest. Das Mapping ordnet nur Sensoren zu (`sensor.*`, mehrere werden summiert; unbekannte Schlüssel oder falsche Einheiten werden abgelehnt). **Fehlt eine Zuordnung oder ist `entityIds` leer, fehlt der Messwert im Snapshot und das Visual blendet die Karte aus.** Das Visual darf nie Entities benennen.
 
 **Weiteres Visual hinzufügen:** eigener Ordner `visuals/<neue-id>/` mit Definition und `client/index.html`; im Client relative Assets und `shared/client/host.ts` für API-Basis/Visual-ID nutzen. Nach Anmeldung liefert `/api/apps/<visual-id>/snapshot` die Daten und `/api/apps/<visual-id>/events` named SSE-`snapshot`-Events. `npm run build`/`npm test`, anschließend das erzeugte Release per unabhängiger Aktivierung oder App-Store-Version installieren. Ein neuer Datentyp braucht bewusst einen neuen Server-Vertrag mit begrenzter Sensorzuordnung, niemals Client-Tokens oder freie Entity-Proxys.
 
-Aktuell wird das Energie-3D-Visual ausgeliefert. Zweites Visual, Release-Matrix und gemeinsame Daten-API sind in Fixtures geprüft; es wird nicht behauptet, dass bereits ein Wetter-Visual existiert.
+Ausgeliefert werden das Energie-3D-Visual und die Wetteranzeige (Stationswerte, keine Vorhersage).
 
 ## Lokal entwickeln
 

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "weather",
+  "name": "Wetter",
+  "dataSource": "weather",
+  "version": "0.3.0-0fe0014d26c2",
+  "entry": "index.html",
+  "apiVersion": 1
+}

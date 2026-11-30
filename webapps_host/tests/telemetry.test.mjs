@@ -1,8 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { validateMapping, readSensor, buildSnapshot } from '../server/telemetry.mjs';
-import { demoStates } from '../server/demo.mjs';
+import { readSensor } from '../server/sensors.mjs';
+import { validateMapping as validate, buildSnapshot as build, demoStates as demo } from '../server/datasets/index.mjs';
+const validateMapping = mapping => validate('energy', mapping), buildSnapshot = (...args) => build('energy', ...args), demoStates = mapping => demo('energy', mapping);
 const config = validateMapping(JSON.parse(await readFile(new URL('../config/energy.json', import.meta.url))));
 test('strict power units, zero remains zero and unavailable is never zero', () => {
   const d = { unit: 'W' }, time = new Date().toISOString();
@@ -33,6 +34,50 @@ test('EV9 kW conversion, missing phase invalidates sum and residual', () => {
 test('mapping rejects command entities and invalid conventions', () => {
   const c = structuredClone(config); c.metrics.pv.entityIds = ['script.any']; assert.throws(() => validateMapping(c));
   c.metrics.pv.entityIds = ['sensor.pv']; c.batteryPositive = 'guess'; assert.throws(() => validateMapping(c));
+});
+
+test('unmapped optional metrics disappear instead of showing zero, required ones are enforced', () => {
+  const partial = structuredClone(config);
+  partial.metrics.wallboxAnbau.entityIds = [];
+  delete partial.metrics.batterySoc; delete partial.metrics.batteryPower;
+  validateMapping(partial);
+  const data = buildSnapshot(partial, demoStates(partial));
+  for (const key of ['wallboxAnbau', 'batterySoc', 'batteryPower']) assert.equal(key in data.metrics, false);
+  assert.equal(data.metrics.houseOther.value, 3650 - 1350 - 1100);
+  assert.ok(!data.notes.some(note => /EV9|Batterie-Vorzeichen/.test(note)));
+  for (const key of ['heatPump', 'wallboxCarport']) delete partial.metrics[key];
+  assert.equal('houseOther' in buildSnapshot(partial, demoStates(partial)).metrics, false);
+  for (const key of ['pv', 'inverter', 'grid']) { const broken = structuredClone(config); delete broken.metrics[key]; assert.throws(() => validateMapping(broken), /Pflichtzuordnung/); broken.metrics[key] = { ...config.metrics[key], entityIds: [] }; assert.throws(() => validateMapping(broken), /Pflichtzuordnung/); }
+  const unknown = structuredClone(config); unknown.metrics.extra = { ...config.metrics.pv }; assert.throws(() => validateMapping(unknown), /Unbekannt/);
+  const unit = structuredClone(config); unit.metrics.pv.unit = 'kWh'; assert.throws(() => validateMapping(unit), /Ungültiger Messwert/);
+});
+
+test('weather-style units convert explicitly and reject out-of-range values', () => {
+  const at = new Date().toISOString(), state = (value, unit) => ({ x: { state: value, attributes: unit === undefined ? {} : { unit_of_measurement: unit }, last_updated: at } });
+  assert.equal(readSensor('x', { unit: 'km/h' }, state('10', 'm/s')).value, 36);
+  assert.equal(readSensor('x', { unit: 'hPa' }, state('101325', 'Pa')).value, 1013.25);
+  assert.equal(readSensor('x', { unit: '°C' }, state('50', '°F')).status, 'invalid');
+  assert.equal(readSensor('x', { unit: '°' }, state('361', '°')).status, 'invalid');
+  assert.equal(readSensor('x', { unit: '°' }, state('0', '°')).value, 0);
+  assert.equal(readSensor('x', { unit: 'UV' }, state('4.2')).value, 4.2);
+  assert.equal(readSensor('x', { unit: 'W' }, state('4.2')).status, 'invalid');
+});
+
+test('weather dataset: bundled mapping is valid, demo is complete, unmapped metrics are absent', async () => {
+  const mapping = JSON.parse(await readFile(new URL('../config/weather.json', import.meta.url), 'utf8'));
+  validate('weather', mapping);
+  const data = build('weather', mapping, demo('weather', mapping));
+  assert.equal(data.appId, 'weather');
+  assert.equal(Object.keys(data.metrics).length, 15);
+  for (const metric of Object.values(data.metrics)) assert.equal(metric.status, 'ok', metric.key);
+  assert.equal(data.metrics.windDirection.value, 225);
+  assert.equal(data.metrics.uvIndex.value, 2.4);
+  const partial = structuredClone(mapping);
+  partial.metrics.terraceTemperature.entityIds = []; delete partial.metrics.rainRate;
+  validate('weather', partial);
+  const reduced = build('weather', partial, demo('weather', partial));
+  assert.equal('terraceTemperature' in reduced.metrics || 'rainRate' in reduced.metrics, false);
+  const wrongId = structuredClone(mapping); wrongId.id = 'energy'; assert.throws(() => validate('weather', wrongId));
 });
 
 test('ISO offsets represent equal instants; confirmed unchanged zero is current but old device report is stale', () => {

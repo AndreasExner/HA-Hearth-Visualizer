@@ -27,3 +27,14 @@ test('client preserves distinct HA timestamps and never animates stale or unavai
   assert.equal(currentWatts(parsed,'inverter'),0);
   parsed.metrics.inverter.status='stale'; assert.equal(currentWatts(parsed,'inverter'),null);
 });
+test('shared snapshot parser keeps only mapped metrics and turns bad readings into invalid, never zero', async () => {
+  const { parseSnapshot } = await moduleFromSource(new URL('../shared/client/snapshot.ts', import.meta.url));
+  const base = { schemaVersion: 1, appId: 'weather', mode: 'live', connection: 'connected', generatedAt: '2026-11-28T19:40:01+01:00', notes: ['x', 7] };
+  const parsed = parseSnapshot({ ...base, metrics: { temperature: { label: 'T', value: 14.2, unit: '°C', status: 'ok', sources: [] }, humidity: { value: 'NaN', unit: '%', status: 'ok' }, broken: 5 } }, 'weather');
+  assert.deepEqual(Object.keys(parsed.metrics), ['temperature', 'humidity']);
+  assert.equal(parsed.metrics.temperature.value, 14.2);
+  assert.equal(parsed.metrics.humidity.value, null); assert.equal(parsed.metrics.humidity.status, 'invalid');
+  assert.deepEqual(parsed.notes, ['x']);
+  assert.equal(parseSnapshot({ ...base, metrics: {} }, 'energy'), null);
+  assert.equal(parseSnapshot({ ...base, schemaVersion: 2, metrics: {} }, 'weather'), null);
+});

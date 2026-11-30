@@ -1,6 +1,6 @@
 # HA Hearth Visualizer
 
-Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren unabhängigen Visuals**. Das erste Visual ist die 3D-Übersicht „Energie und PV“: Haus, PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkte. Jedes Visual hat seine eigene URL und lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
+Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren unabhängigen Visuals**. Das erste Visual ist die 3D-Übersicht „Energie und PV“: Haus, PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkte. Das zweite ist eine schlichte Wetteranzeige mit den Werten der Wetterstation. Jedes Visual hat seine eigene URL und lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
 
 [![Repository zu Home Assistant hinzufügen](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2FAndreasExner%2FHA-Hearth-Visualizer)
 
@@ -13,7 +13,7 @@ Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren una
 5. App starten und **Weboberfläche öffnen** (Ingress, nur für HA-Administratoren). Dort im Menü **Zugänge verwalten** wählen, für jedes Anzeigegerät einen Namen vergeben und **Link erstellen**. Der Link mit dem Geräte-Token wird nur einmal angezeigt.
 6. Den Link (`http://<HA-IP>:8100/apps/energy/?access=…&view=embedded`) in der Hearth-iframe-Karte des jeweiligen Geräts eintragen. Beim ersten Aufruf setzt der Host ein 400 Tage gültiges Cookie und entfernt das Token aus der Adresse. Einzelne Geräte lassen sich auf der Zugangsseite sofort widerrufen.
 
-Das Token gibt ausschließlich die Energieanzeige frei (lesend, optional nur ein Visual). Es steht in der Hearth-Konfiguration und ist für jeden einsehbar, der Hearth im LAN öffnen kann. Kein Home-Assistant-Token verwenden. Eine Freigabe nach IP-Adresse gibt es bewusst nicht.
+Das Token gibt ausschließlich die lesende Anzeige frei (optional nur ein Visual). Es steht in der Hearth-Konfiguration und ist für jeden einsehbar, der Hearth im LAN öffnen kann. Kein Home-Assistant-Token verwenden. Eine Freigabe nach IP-Adresse gibt es bewusst nicht.
 
 Die App erkennt einen iframe selbstständig. Zielgröße im Hearth-Inhaltsbereich: etwa **620 × 690 CSS-Pixel**. Alle wesentlichen Messwerte bleiben dort ohne interne Hauptseiten-Scrollleiste sichtbar. Details öffnen per Antippen. Zum direkten Testen: `apps/energy/?view=embedded`.
 
@@ -37,13 +37,16 @@ Die gebündelten JS-/CSS-Assets alter Versionen bleiben unverändert, damit lauf
 ### Ein Ordner pro Visual, ein gemeinsamer Host
 
 - [webapps_host/visuals/energy](webapps_host/visuals/energy): vollständige Energie-Oberfläche mit eigenem Client und Visual-Definition.
-- [webapps_host/shared/client](webapps_host/shared/client): gemeinsame Browser-Helfer für Host-URLs und Transportaktualität.
-- [webapps_host/server](webapps_host/server): eine HA-Verbindung, Authentifizierung, statische Auslieferung und explizite read-only Datendienste.
-- [webapps_host/config/energy.json](webapps_host/config/energy.json): **eine Sensorzuordnung für den Energie-Datendienst**, nicht eine Kopie pro Visual.
+- [webapps_host/visuals/weather](webapps_host/visuals/weather): Wetteranzeige (Temperatur, Wind mit Kompass, Regen, Luft, Sonne, Terrasse).
+- [webapps_host/shared/client](webapps_host/shared/client): gemeinsame Browser-Helfer für Host-URLs, Transport (Sitzung, Stream, Aktualität), Snapshot-Parser und das Basis-Layout.
+- [webapps_host/server](webapps_host/server): eine HA-Verbindung, Authentifizierung, statische Auslieferung und explizite read-only Datendienste unter `server/datasets/`.
+- [webapps_host/config](webapps_host/config): **je eine Sensorzuordnung pro Datendienst** (`energy.json`, `weather.json`), nicht eine Kopie pro Visual.
 
-Ein weiteres Visual erhält einen eigenen Ordner unter `visuals/<id>/` mit `visual.json` und `client/index.html`. `npm run build` entdeckt und baut alle Visuals getrennt nach `build/<id>/`, anschließend werden unabhängige Releases erzeugt. Das Feld `dataSource: "energy"` in der Visual-Definition erlaubt mehrere unterschiedliche Darstellungen derselben Energiedaten. Visuals ohne Datendienst sind ebenfalls möglich; neue Datentypen benötigen einen ausdrücklich implementierten Backend-Vertrag, keine beliebigen HA-Proxys. Aktuell ist **ein produktives Visual** enthalten; Mehrfach-Build/API sind mit einem zweiten Test-Visual geprüft.
+**Fehlt im Mapping eine Zuordnung** (z. B. die zweite Wallbox, der Speicher oder der UV-Sensor), erscheint der Messwert nicht im Snapshot und das Visual blendet die zugehörige Karte aus. Pflicht sind nur Werte, ohne die nichts berechnet werden kann (Energie: PV, Wechselrichter, Netz). Ein leerer Eintrag `"entityIds": []` bedeutet ebenfalls „nicht zugeordnet".
 
-URLs bleiben `apps/<visual-id>/`. `/api/apps` liefert die Visual-Liste; `/api/apps/<visual-id>/snapshot` und `events` liefern den im Manifest zugeordneten Datendienst. Die Snapshot-ID bezeichnet den **Datendienst**, also `energy`, nicht zwingend die ID der Oberfläche. Ordner/URLs des bisherigen Energie-Visuals und persistente Sensorzuordnung bleiben kompatibel.
+Ein weiteres Visual erhält einen eigenen Ordner unter `visuals/<id>/` mit `visual.json` und `client/index.html`. `npm run build` entdeckt und baut alle Visuals getrennt nach `build/<id>/`, anschließend werden unabhängige Releases erzeugt. Das Feld `dataSource` in der Visual-Definition (`energy` oder `weather`) erlaubt mehrere unterschiedliche Darstellungen derselben Daten. Visuals ohne Datendienst sind ebenfalls möglich; neue Datentypen benötigen einen ausdrücklich implementierten Backend-Vertrag (eine Datei unter `server/datasets/`), keine beliebigen HA-Proxys.
+
+URLs bleiben `apps/<visual-id>/`. `/api/apps` liefert die Visual-Liste; `/api/apps/<visual-id>/snapshot` und `events` liefern den im Manifest zugeordneten Datendienst. Die Snapshot-ID bezeichnet den **Datendienst**, also `energy` oder `weather`, nicht zwingend die ID der Oberfläche. Ordner/URLs des bisherigen Energie-Visuals und persistente Sensorzuordnung bleiben kompatibel.
 
 Das vollständige Node-/TypeScript-Projekt befindet sich unter [webapps_host](webapps_host). Node.js ab Version 22. Abhängigkeiten mit `npm ci` installieren. `npm run build` erzeugt die versionierte Oberfläche, `npm test` prüft den Dienst, `npm run dev` startet eine eindeutig markierte lokale **Demo ohne HA-Verbindung**.
 
@@ -57,7 +60,7 @@ HA-`last_updated` ist die letzte Änderung von Wert/Attributen – **nicht** der
 
 Die aktuelle echte HA-Meldezeit ist für die Aktualität maßgeblich. Zwischengespeicherte API-Zeitstempel werden nicht mehr dafür benutzt. Fehlen verlässliche Meldezeit-Metadaten, gilt ausdrücklich nur der bestätigte HA-Zustand; der physische Gerätemesszeitpunkt bleibt unbekannt. Echte alte Meldungen bleiben veraltet, fehlende Werte bleiben fehlend. Der Dialog trennt Melde-, Änderungs-, Prüf- und gegebenenfalls Cachezeit. UTC und Zeitoffsets werden als Zeitpunkte verglichen, nicht als lokale Uhrzeiten; SSE-Aktualität verwendet die monotone Empfangszeit des Browsers.
 
-„Übriges Haus“ braucht aktuelle Wechselrichter-/Netzdaten und alle drei Teilverbräuche (Wärmepumpe, Carport, Anbau). Ist eine Größe fehlend, veraltet oder widersprüchlich, bleibt die Zahl leer und der Detaildialog nennt die Ursache. Es werden keine fehlenden Messwerte durch Null ersetzt.
+„Übriges Haus“ braucht aktuelle Wechselrichter-/Netzdaten und alle zugeordneten Teilverbräuche (Wärmepumpe, Wallboxen). Ohne zugeordneten Teilverbrauch entfällt die Karte. Ist eine Größe fehlend, veraltet oder widersprüchlich, bleibt die Zahl leer und der Detaildialog nennt die Ursache. Es werden keine fehlenden Messwerte durch Null ersetzt.
 
 ## Abnahme / Lizenz
 

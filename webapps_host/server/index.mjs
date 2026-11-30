@@ -2,10 +2,9 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createApplication } from './app.mjs';
-import { validateMapping, mappingEntities, buildSnapshot } from './telemetry.mjs';
+import { datasetIds, validateMapping, buildSnapshot, demoStates, allEntities } from './datasets/index.mjs';
 import { connectHomeAssistant } from './ha.mjs';
-import { demoStates } from './demo.mjs';
-import { initializeData } from './bootstrap.mjs';
+import { initializeData, seedMappings } from './bootstrap.mjs';
 import { openAccessStore } from './access.mjs';
 import { createAdminCheck } from './admin.mjs';
 
@@ -15,13 +14,14 @@ const options = process.env.HA_OPTIONS_PATH ? JSON.parse(await readFile(process.
 const demo = process.argv.includes('--demo');
 if (demo && process.env.SUPERVISOR_TOKEN) throw new Error('Demo-Modus auf HA ist gesperrt');
 const dataDir = process.env.DATA_DIR ?? path.join(root, 'data');
-const configFile = await initializeData(dataDir, process.env.SEED_DIR ?? path.join(root, 'bundled'), path.join(root, 'config/energy.json'));
-const mapping = validateMapping(JSON.parse(await readFile(configFile, 'utf8')));
-if (options.battery_positive) mapping.batteryPositive = options.battery_positive;
-validateMapping(mapping);
+await initializeData(dataDir, process.env.SEED_DIR ?? path.join(root, 'bundled'));
+const mappingFiles = await seedMappings(dataDir, path.join(root, 'config'), datasetIds);
+const mappings = {};
+for (const id of datasetIds) mappings[id] = validateMapping(id, JSON.parse(await readFile(mappingFiles[id], 'utf8')));
+if (options.battery_positive) { mappings.energy.batteryPositive = options.battery_positive; validateMapping('energy', mappings.energy); }
 let states = {}, connection = demo ? 'connected' : 'connecting';
 const listeners = new Set();
-const snapshot = () => buildSnapshot(mapping, demo ? demoStates(mapping) : states, connection, demo ? 'demo' : 'live');
+const snapshot = id => buildSnapshot(id, mappings[id], demo ? demoStates(id, mappings[id]) : states, connection, demo ? 'demo' : 'live');
 const notify = () => { for (const send of listeners) send(); };
 const broadcast = setInterval(notify, 2000);
 const access = await openAccessStore(dataDir);
@@ -39,7 +39,7 @@ if (!demo) {
   if (!token) throw new Error('HA-Zugang fehlt. Für lokale Vorschau npm run dev verwenden.');
   const url = process.env.SUPERVISOR_TOKEN ? 'ws://supervisor/core/websocket' : process.env.HA_WS_URL;
   if (!url) throw new Error('HA_WS_URL fehlt');
-  stopHa = connectHomeAssistant({ url, token, entityIds: mappingEntities(mapping), onStates: data => { states = data; }, onStatus: status => { connection = status; notify(); } });
+  stopHa = connectHomeAssistant({ url, token, entityIds: allEntities(mappings), onStates: data => { states = data; }, onStatus: status => { connection = status; notify(); } });
 }
 console.log(`Webapps Host ${hostVersion} läuft (${demo ? 'DEMO – keine HA-Verbindung' : 'Live – nur lesend'}).`);
 let stopping = false;

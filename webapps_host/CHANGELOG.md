@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.3.0
+
+- Neues Visual **Wetter**: schlichte Karten für Temperatur (gefühlt, Taupunkt), Wind (Kompass, Böen), Regen, Luft, Sonne (Einstrahlung, UV, Helligkeit) und Terrasse. Nur Stationswerte, keine Vorhersage.
+- Host verallgemeinert: Datendienste liegen unter `server/datasets/` (`energy`, `weather`), jeder mit eigener Mapping-Datei (`/config/energy.json`, `/config/weather.json`). Neue Einheiten: °C, km/h, mm, mm/h, hPa, °, lx, W/m², UV.
+- Fehlende Zuordnung blendet die Karte aus (Energie: z. B. zweite Wallbox, Speicher; nur PV, Wechselrichter und Netz sind Pflicht). „Übriges Haus“ rechnet nur mit den zugeordneten Verbrauchern.
+- Gemeinsame Browser-Bausteine für neue Visuals (`shared/client`: Sitzung/Stream, Snapshot-Parser, Basis-Layout).
+- Energie: „Wallbox Carport“ und „Wallbox Anbau“ umbenannt, „geschätzt“ an der Anbau-Karte entfernt, Karten „Übriges Haus“ und „Wallbox Anbau“ getauscht, sodass beide Wallboxen untereinander stehen.
+- Unbekannte Schlüssel oder falsche Einheiten in einer Mapping-Datei verhindern jetzt den Start mit klarer Meldung.
+
 ## 0.2.0
 
 Breaking: Das Viewer-Passwort entfällt (Option `viewer_password` wird entfernt).
