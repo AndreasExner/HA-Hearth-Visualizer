@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.5.2
+
+- Wetter-Visual: Die 3D-Karte ist 30 px höher. Die Tafeln „Windrichtung“ und „Wind“ sitzen oben bündig in der Karte, mit demselben Abstand wie seitlich.
+- Im Hearth-Rahmen (620 × 690) sind die Karten etwas straffer, damit alles weiter ohne Scrollen passt.
+
 ## 0.5.1
 
 - Wetter-Visual: Die 3D-Szene ist eine einzelne Karte in voller Breite. **Windrichtung** (Kompassrose) steht links, **Windgeschwindigkeit und Böen** stehen rechts in dieser Karte. In schmalen Browserfenstern rücken die Tafeln unter die Szene.

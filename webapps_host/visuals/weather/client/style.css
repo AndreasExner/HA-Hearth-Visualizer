@@ -9,13 +9,13 @@
 .card-temp { grid-column: 1 / -1; }
 
 /* One wide card: the 3D scene with the wind panels on its left and right. */
-.scene-card { grid-column: 1 / -1; padding: 0; overflow: hidden; position: relative; display: block; height: clamp(260px, 38vh, 400px); background: linear-gradient(#f4f3ec, #f9f9f3); }
+.scene-card { grid-column: 1 / -1; padding: 0; overflow: hidden; position: relative; display: block; height: clamp(290px, calc(38vh + 30px), 430px); background: linear-gradient(#f4f3ec, #f9f9f3); }
 .scene-stage { position: absolute; inset: 0; }
 .weather-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .scene-hint { position: absolute; left: 0; right: 0; bottom: 6px; text-align: center; font-size: 9px; color: #9aa38e; letter-spacing: 0.02em; pointer-events: none; }
 .motion-button { position: absolute; right: 10px; bottom: 8px; min-height: 30px; border: 1px solid #e2e6da; background: #f0f3e9cc; border-radius: 7px; padding: 5px 9px; font-size: 9px; white-space: nowrap; }
 .motion-button[aria-pressed="false"] { background: transparent; color: #798372; }
-.scene-panel { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 168px; padding: 10px 12px 8px; background: #fcfbf7e8; border-radius: 14px; }
+.scene-panel { position: absolute; top: 14px; z-index: 2; width: 168px; padding: 10px 12px 8px; background: #fcfbf7e8; border-radius: 14px; }
 .panel-left { left: 14px; }
 .panel-right { right: 14px; }
 .scene-panel > header { min-height: 0; margin-bottom: 2px; }
@@ -65,8 +65,8 @@
 /* Narrow browser windows: the wind panels move below the scene. */
 @media (max-width: 759px) {
   :root:not(.embedded) .scene-card { height: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 8px 8px; }
-  :root:not(.embedded) .scene-stage { position: relative; grid-column: 1 / -1; height: 260px; margin: 0 -8px; }
-  :root:not(.embedded) .scene-panel { position: static; transform: none; width: auto; }
+  :root:not(.embedded) .scene-stage { position: relative; grid-column: 1 / -1; height: 290px; margin: 0 -8px; }
+  :root:not(.embedded) .scene-panel { position: static; width: auto; }
   :root:not(.embedded) .scene-hint { display: none; }
   :root:not(.embedded) .motion-button { top: 8px; bottom: auto; }
 }
@@ -79,9 +79,9 @@
 .embedded h1 { font-size: clamp(15px, 3.1vw, 21px); letter-spacing: -0.045em; line-height: 1.12; }
 .embedded .app-switcher > .icon-button { width: 44px; height: 44px; }
 .embedded .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.embedded .scene-card { height: 205px; border-radius: 14px; }
+.embedded .scene-card { height: 235px; border-radius: 14px; }
 .embedded .scene-hint { display: none; }
-.embedded .scene-panel { width: 108px; padding: 6px 8px 4px; }
+.embedded .scene-panel { top: 8px; width: 108px; padding: 6px 8px 4px; }
 .embedded .panel-left { left: 8px; }
 .embedded .panel-right { right: 8px; }
 .embedded .scene-panel .card-icon { display: none; }
@@ -94,9 +94,9 @@
 .embedded .card > header { margin-bottom: 2px; min-height: 24px; }
 .embedded .card-icon { width: 24px; height: 24px; border-radius: 8px; }
 .embedded .card-icon svg { width: 14px; height: 14px; }
-.embedded .row { padding: 4px 2px; min-height: 28px; }
+.embedded .row { padding: 3px 2px; min-height: 24px; }
 .embedded .row.primary { padding-bottom: 3px; }
 .embedded .row.primary .reading { font-size: 26px; }
 .embedded .row .reading { font-size: 14px; }
-.embedded .chart svg { height: 32px; }
+.embedded .chart svg { height: 26px; }
 .embedded .page-footer p { font-size: 8px; }
