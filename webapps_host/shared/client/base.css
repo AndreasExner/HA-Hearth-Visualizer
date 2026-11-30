@@ -92,7 +92,7 @@ dialog::backdrop { background: #1b38234d; }
 .detail-badges { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0 16px; }
 .detail-badge { font-size: 10px; padding: 4px 7px; border-radius: 5px; background: #ebeee3; color: #667859; }
 .detail-badge.estimated, .detail-badge.stale, .detail-badge.invalid { background: #f3ebd2; color: #9a783e; }
-.detail-server-note { font-size: 12px; line-height: 1.65; color: #5d7056; padding: 12px 13px; border-left: 2px solid #9caf84; background: #f1f3e9; border-radius: 0 8px 8px 0; margin-bottom: 12px; }
+.detail-server-note { font-size: 11px; line-height: 1.6; color: #6a765f; margin: 10px 0; }
 .detail-summary { margin: 14px 0 20px; }
 .detail-summary > div { display: grid; grid-template-columns: 145px minmax(0, 1fr); gap: 9px; padding: 8px 0; border-bottom: 1px solid #e8ecdf; font-size: 10px; line-height: 1.4; }
 .detail-summary dt { color: #829074; }

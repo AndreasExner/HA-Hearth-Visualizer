@@ -1,7 +1,10 @@
+import '../../../shared/client/base.css';
 import './style.css';
-import { hostUrls, streamIsOld } from '../../../shared/client/host';
+import { hostUrls } from '../../../shared/client/host';
+import { connectLive, loadApps } from '../../../shared/client/live';
+import type { LiveState, Session } from '../../../shared/client/live';
 import { METRIC_INFO, STATUS_LABELS, currentWatts, metricFor, parseSnapshot } from './types';
-import type { EnergySnapshot, HostedApp, Metric, MetricKey, Session } from './types';
+import type { EnergySnapshot, Metric, MetricKey } from './types';
 import type { AnchorKey, EnergyScene, SceneState } from './scene';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -149,19 +152,17 @@ function element<T extends HTMLElement = HTMLElement>(id: string): T {
   return result as T;
 }
 
+// Mirrors of the shared connection state, so the painters below read plain variables.
+let live: LiveState<EnergySnapshot> = { snapshot: null, session: null, online: false, connecting: true, timedOut: false, invalid: false, needsAccess: false, accessMessage: '' };
 let snapshot: EnergySnapshot | null = null;
 let session: Session | null = null;
-let source: EventSource | null = null;
 let scene: EnergyScene | null = null;
-let transportOnline = false;
 let connecting = true;
 let invalidPayload = false;
 let timedOut = false;
-let receivedAt: number | null = null;
 let selected: MetricKey | null = null;
 let destroyed = false;
-let sessionPending = false;
-let sessionRequest = 0;
+let appsLoadedFor: Session | null = null;
 let sceneState: SceneState | null = null;
 const lifetime = new AbortController();
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -177,30 +178,11 @@ const numberFormatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 
 const smallFormatter = new Intl.NumberFormat('de-DE', { maximumFractionDigits: 3 });
 const timeFormatter = new Intl.DateTimeFormat('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const dateFormatter = new Intl.DateTimeFormat('de-DE', { dateStyle: 'medium', timeStyle: 'medium' });
-const online = (): boolean => transportOnline && !timedOut && !invalidPayload && snapshot?.connection === 'connected';
-
-function snapshotIsOld(): boolean {
-  return !!snapshot && streamIsOld(receivedAt);
-}
+const online = (): boolean => live.online;
 
 function originalValue(value: number | null): string {
   // Retain full numeric precision, including tiny nonzero readings and exponents.
   return value === null ? '—' : String(value).replace('.', ',');
-}
-
-async function requestApi(path: string, options: RequestInit = {}): Promise<Response> {
-  const controller = new AbortController();
-  const abort = (): void => controller.abort();
-  lifetime.signal.addEventListener('abort', abort, { once: true });
-  const timeout = window.setTimeout(abort, 10_000);
-  try {
-    return await fetch(api(path), {
-      ...options, credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-    });
-  } finally {
-    window.clearTimeout(timeout);
-    lifetime.signal.removeEventListener('abort', abort);
-  }
 }
 
 function displayMetric(key: MetricKey): Metric {
@@ -311,6 +293,8 @@ function applyAvailability(): void {
 function render(): void {
   paintConnection();
   applyAvailability();
+  paintAccess();
+  void paintApps();
   for (const target of readings) {
     const key = target.dataset.reading as MetricKey;
     writeReading(target, displayMetric(key), target.dataset.absolute === 'true');
@@ -415,154 +399,44 @@ function openDetail(key: MetricKey): void {
   if (!detailDialog.open) detailDialog.showModal();
 }
 
-function stopStream(): void {
-  source?.close();
-  source = null;
-  transportOnline = false;
-}
-
-function showLogin(message = ''): void {
-  ++sessionRequest;
-  stopStream();
-  connecting = false;
-  snapshot = null; // Do not expose cached authenticated data after access is revoked.
-  session = null;
-  receivedAt = null;
-  invalidPayload = timedOut = false;
-  detailDialog.close();
-  for (const id of ['detail-reading', 'detail-badges', 'detail-note', 'detail-server-note', 'detail-raw', 'detail-time', 'detail-connection', 'detail-sources', 'detail-notes']) element(id).replaceChildren();
-  element('apps-list').replaceChildren(document.createTextNode('Anmeldung erforderlich.'));
-  element('apps-menu').hidden = true;
-  element('apps-button').setAttribute('aria-expanded', 'false');
-  element('login-error').textContent = message;
-  element('lan-warning').hidden = location.protocol !== 'http:';
-  render();
-  if (!loginDialog.open) loginDialog.showModal();
-  dashboard.inert = true;
-}
-
-function startStream(): void {
-  stopStream();
-  if (destroyed) return;
-  connecting = true;
-  invalidPayload = timedOut = false;
-  render();
-  const stream = new EventSource(api(`apps/${visualId}/events`), { withCredentials: true });
-  source = stream;
-  stream.addEventListener('open', () => {
-    if (source !== stream) return;
-    // An open socket is not proof of fresh data. Wait for a valid snapshot.
-    connecting = true;
-    render();
-  }, { signal: lifetime.signal });
-  stream.addEventListener('snapshot', (event) => {
-    if (source !== stream || destroyed) return;
-    let parsed: EnergySnapshot | null = null;
-    try { parsed = parseSnapshot(JSON.parse((event as MessageEvent<string>).data) as unknown); } catch { /* Keep cached readings stale. */ }
-    if (!parsed) {
-      invalidPayload = true;
-      transportOnline = false;
-      connecting = false;
-      render();
-      return;
-    }
-    // A data-source auth error is not a failed host cookie session. Only the
-    // session endpoint / access-denied event asks for local reauthentication.
-    snapshot = parsed;
-    receivedAt = performance.now();
-    invalidPayload = false;
-    timedOut = snapshotIsOld();
-    transportOnline = true;
-    connecting = parsed.connection === 'connecting';
-    render();
-  }, { signal: lifetime.signal });
-  stream.addEventListener('error', () => {
-    if (source !== stream || destroyed) return;
-    transportOnline = false;
-    connecting = false;
-    render();
-    // Native EventSource reconnect/backoff; reauthentication checked separately.
-    void checkSession(false);
-  }, { signal: lifetime.signal });
-  stream.addEventListener('access-denied', () => {
-    if (stream === source) showLogin('Zugriff verweigert. Der Zugang wurde widerrufen oder ist ungültig.');
-  }, { signal: lifetime.signal });
-}
-
-function parseSession(input: unknown): Session | null {
-  if (!input || typeof input !== 'object') return null;
-  const value = input as Partial<Session>;
-  return typeof value.authenticated === 'boolean' && (value.mode === 'ingress' || value.mode === 'lan') && typeof value.demo === 'boolean'
-    ? value as Session : null;
-}
-
-async function checkSession(restart = true): Promise<void> {
-  if (sessionPending || destroyed) return;
-  sessionPending = true;
-  const request = ++sessionRequest;
-  const retry = element<HTMLButtonElement>('retry-session');
-  retry.disabled = true;
-  try {
-    const response = await requestApi('session');
-    if (destroyed || request !== sessionRequest) return;
-    if (response.status === 401 || response.status === 403) { showLogin(''); return; }
-    if (!response.ok) throw new Error('Session endpoint unavailable');
-    const current = parseSession(await response.json() as unknown);
-    if (destroyed || request !== sessionRequest) return;
-    if (!current) throw new Error('Invalid session response');
-    if (!current.authenticated) {
-      showLogin(current.mode === 'ingress' ? 'Ingress-Zugang nicht authentifiziert. Die Home-Assistant-Sitzung prüfen.' : '');
-      return;
-    }
-    session = current;
+function paintAccess(): void {
+  if (live.needsAccess) {
+    detailDialog.close();
+    for (const id of ['detail-reading', 'detail-badges', 'detail-note', 'detail-server-note', 'detail-raw', 'detail-time', 'detail-connection', 'detail-sources', 'detail-notes']) element(id).replaceChildren();
+    element('apps-list').replaceChildren(document.createTextNode('Anmeldung erforderlich.'));
+    element('apps-menu').hidden = true;
+    element('apps-button').setAttribute('aria-expanded', 'false');
+    element('login-error').textContent = live.accessMessage;
+    element('lan-warning').hidden = location.protocol !== 'http:';
+    appsLoadedFor = null;
+    if (!loginDialog.open) loginDialog.showModal();
+    dashboard.inert = true;
+  } else {
     dashboard.inert = false;
-    loginDialog.close();
-    if (restart || !source) startStream();
-    void loadApps();
-  } catch {
-    if (destroyed) return;
-    if (restart) {
-      connecting = false;
-      transportOnline = false;
-      showLogin('Der lokale Host ist nicht erreichbar. Verbindung prüfen und erneut versuchen.');
-    }
-  } finally {
-    sessionPending = false;
-    retry.disabled = false;
+    if (loginDialog.open) loginDialog.close();
   }
 }
 
-async function loadApps(): Promise<void> {
+async function paintApps(): Promise<void> {
+  if (!session || appsLoadedFor === session) return;
+  appsLoadedFor = session;
+  const list = element('apps-list');
   try {
-    const response = await requestApi('apps');
-    if (response.status === 401 || response.status === 403) { showLogin('Der Zugang ist nicht mehr gültig.'); return; }
-    if (!response.ok) throw new Error('Apps unavailable');
-    const data: unknown = await response.json();
-    if (destroyed || !session?.authenticated || !Array.isArray(data)) return;
-    const list = element('apps-list');
-    list.replaceChildren();
-    for (const entry of data as Partial<HostedApp>[]) {
-      if (!entry || typeof entry.id !== 'string' || typeof entry.name !== 'string' || typeof entry.url !== 'string') continue;
-      // Host-local links only; a leading /apps/ still retains the Ingress prefix.
-      const url = new URL(entry.url.startsWith('/apps/') ? entry.url.slice(1) : entry.url, hostBase);
-      if (url.origin !== hostBase.origin || !url.pathname.startsWith(new URL('apps/', hostBase).pathname)) continue;
+    const { apps, manage } = await loadApps(api, hostBase, visualId, session);
+    if (destroyed) return;
+    const links = apps.map((entry) => {
       const link = document.createElement('a');
-      link.href = url.href;
+      link.href = entry.href;
       link.textContent = entry.name;
-      const version = document.createElement('small'); version.textContent = typeof entry.version === 'string' ? entry.version : '';
+      const version = document.createElement('small'); version.textContent = entry.version;
       link.append(version);
-      if (entry.id === visualId) { link.setAttribute('aria-current', 'page'); link.className = 'current-app'; }
-      list.append(link);
-    }
-    if (session.mode === 'ingress' || session.demo) {
-      const manage = document.createElement('a');
-      manage.href = new URL('admin/', hostBase).href;
-      manage.textContent = 'Zugänge & Zuordnung';
-      list.append(manage);
-    }
-    if (!list.childElementCount) list.textContent = 'Keine weiteren Apps verfügbar.';
+      if (entry.current) { link.setAttribute('aria-current', 'page'); link.className = 'current-app'; }
+      return link;
+    });
+    if (manage) { const link = document.createElement('a'); link.href = manage; link.textContent = 'Zugänge & Zuordnung'; links.push(link); }
+    if (links.length) list.replaceChildren(...links); else list.textContent = 'Keine weiteren Apps verfügbar.';
   } catch {
-    if (!destroyed) element('apps-list').textContent = 'App-Liste derzeit nicht verfügbar.';
+    if (!destroyed) list.textContent = 'App-Liste derzeit nicht verfügbar.';
   }
 }
 
@@ -648,7 +522,7 @@ detailDialog.addEventListener('close', () => { selected = null; scene?.select(nu
 detailDialog.addEventListener('click', (event) => { if (event.target === detailDialog) { const box = detailDialog.getBoundingClientRect(); if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) detailDialog.close(); } }, { signal: lifetime.signal });
 element('related-metric').addEventListener('click', () => openDetail('batterySoc'), { signal: lifetime.signal });
 loginDialog.addEventListener('cancel', (event) => event.preventDefault(), { signal: lifetime.signal });
-element('retry-session').addEventListener('click', () => { void checkSession(); }, { signal: lifetime.signal });
+element('retry-session').addEventListener('click', () => connection.retry(), { signal: lifetime.signal });
 element('reset-view').addEventListener('click', () => scene?.reset(), { signal: lifetime.signal });
 element('rotate-left').addEventListener('click', () => scene?.rotate(-0.15), { signal: lifetime.signal });
 element('rotate-right').addEventListener('click', () => scene?.rotate(0.15), { signal: lifetime.signal });
@@ -668,35 +542,26 @@ document.addEventListener('keydown', (event) => {
   }
 }, { signal: lifetime.signal });
 
-// Snapshot freshness is independent of rendering FPS; no polling of HA or values.
-const freshnessTimer = window.setInterval(() => {
-  if (receivedAt === null || !snapshot || document.hidden) return;
-  const stale = snapshotIsOld();
-  if (stale !== timedOut) { timedOut = stale; render(); }
-}, 15_000);
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && snapshot && receivedAt !== null) {
-    timedOut = snapshotIsOld();
-    render();
-  }
-}, { signal: lifetime.signal });
-
 function cleanup(): void {
   if (destroyed) return;
   destroyed = true;
-  ++sessionRequest;
   lifetime.abort();
-  stopStream();
-  window.clearInterval(freshnessTimer);
+  connection.stop();
   reducedMotion.removeEventListener('change', paintMotion);
   scene?.dispose();
   scene = null;
 }
 window.addEventListener('pagehide', cleanup, { once: true });
-// A bfcache-restored document must recreate its disposed subscriptions/resources.
-window.addEventListener('pageshow', (event) => { if (event.persisted && destroyed) location.reload(); });
+
+const connection = connectLive<EnergySnapshot>({
+  api, visualId, parse: parseSnapshot,
+  onChange: (state) => {
+    live = state; snapshot = state.snapshot; session = state.session;
+    connecting = state.connecting; invalidPayload = state.invalid; timedOut = state.timedOut;
+    render();
+  },
+});
 
 paintMotion();
 render();
 void initializeScene();
-void checkSession();

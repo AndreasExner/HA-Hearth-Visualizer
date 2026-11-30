@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.1
+
+- Energie-Visual nutzt jetzt wie das Wetter-Visual die gemeinsamen Bausteine unter `shared/client` (Sitzung und Stream, Snapshot-Parser, Basis-Layout). Aussehen und Verhalten bleiben gleich; rund 90 doppelte CSS-Regeln und die eigene Transportlogik entfallen.
+- Ist der Host beim Start nicht erreichbar, zeigt auch das Wetter-Visual jetzt den Hinweisdialog mit „Erneut prüfen“.
+
 ## 0.4.0
 
 - **Mapping-Editor** unter „Zugänge & Zuordnung → Zuordnung“ (Ingress, nur HA-Administratoren): Sensorsuche mit Einheitenprüfung und aktuellem Wert, Aktualitätsgrenze je Messwert, Vorzeichen für Speicher und Netz, Verlauf der letzten zehn Stände mit Wiederherstellen. Änderungen gelten sofort, kein Neustart.

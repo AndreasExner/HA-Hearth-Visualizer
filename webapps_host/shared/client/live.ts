@@ -71,7 +71,7 @@ export function connectLive<S extends { connection: string }>({ api, visualId, p
       transport = false; state.connecting = false; emit();
       void checkSession(false);
     }, { signal: lifetime.signal });
-    stream.addEventListener('access-denied', () => { if (stream === source) denyAccess('Der Zugang wurde widerrufen oder ist ungültig.'); }, { signal: lifetime.signal });
+    stream.addEventListener('access-denied', () => { if (stream === source) denyAccess('Zugriff verweigert. Der Zugang wurde widerrufen oder ist ungültig.'); }, { signal: lifetime.signal });
   }
 
   async function checkSession(restart = true): Promise<void> {
@@ -92,8 +92,8 @@ export function connectLive<S extends { connection: string }>({ api, visualId, p
       if (restart || !source) startStream(); else emit();
     } catch {
       if (stopped) return;
+      if (restart) return denyAccess('Der lokale Host ist nicht erreichbar. Verbindung prüfen und erneut versuchen.');
       transport = false; state.connecting = false;
-      state.accessMessage = 'Host nicht erreichbar. Bitte erneut versuchen.';
       emit();
     } finally { pending = false; }
   }

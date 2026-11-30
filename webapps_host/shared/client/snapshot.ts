@@ -21,6 +21,7 @@ export interface Metric {
   unit: string;
   status: MetricStatus;
   sources: MetricSource[];
+  estimated?: boolean;
   detail?: string;
 }
 
@@ -75,6 +76,7 @@ export function parseSnapshot(input: unknown, appId: string): Snapshot | null {
     }) : [];
     metrics[key] = {
       key, label: typeof raw.label === 'string' ? raw.label : key, value, unit: typeof raw.unit === 'string' ? raw.unit : '', status, sources,
+      estimated: raw.estimated === true,
       ...(typeof raw.detail === 'string' && raw.detail ? { detail: raw.detail } : {}),
     };
   }

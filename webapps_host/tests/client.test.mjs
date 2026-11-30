@@ -3,9 +3,17 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 
+// Transpiles a TypeScript file and, recursively, the relative modules it imports.
+async function moduleSource(url) {
+  let { outputText } = ts.transpileModule(await readFile(url, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
+  for (const [, specifier] of [...outputText.matchAll(/(?:from|import)\s+'(\.[^']+)'/g)]) {
+    const dependency = await moduleSource(new URL(`${specifier}.ts`, url));
+    outputText = outputText.replace(specifier, `data:text/javascript;base64,${Buffer.from(dependency).toString('base64')}`);
+  }
+  return outputText;
+}
 async function moduleFromSource(url) {
-  const { outputText } = ts.transpileModule(await readFile(url, 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } });
-  return import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+  return import(`data:text/javascript;base64,${Buffer.from(await moduleSource(url)).toString('base64')}`);
 }
 
 test('shared visual URLs retain ingress and stream freshness ignores different wall clocks', async () => {
@@ -25,6 +33,9 @@ test('client preserves distinct HA timestamps and never animates stale or unavai
   assert.equal(parsed.metrics.inverter.sources[0].verifiedAt,source.verifiedAt);
   assert.equal(parsed.metrics.inverter.sources[0].reportedAt,null);
   assert.equal(currentWatts(parsed,'inverter'),0);
+  assert.equal(parsed.batteryDirectionConfirmed,false);
+  assert.equal(parseSnapshot({schemaVersion:1,appId:'energy',mode:'live',connection:'connected',generatedAt:'2026-11-28T19:40:01Z',notes:[],batteryDirectionConfirmed:true,metrics:{pv:{value:5,unit:'W',status:'ok',estimated:true}}}).batteryDirectionConfirmed,true);
+  assert.equal(parseSnapshot({schemaVersion:1,appId:'weather',mode:'live',connection:'connected',generatedAt:'2026-11-28T19:40:01Z',notes:[],metrics:{}}),null);
   parsed.metrics.inverter.status='stale'; assert.equal(currentWatts(parsed,'inverter'),null);
 });
 test('shared snapshot parser keeps only mapped metrics and turns bad readings into invalid, never zero', async () => {

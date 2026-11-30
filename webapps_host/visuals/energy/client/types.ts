@@ -1,61 +1,16 @@
-export type MetricStatus = 'ok' | 'missing' | 'unavailable' | 'unknown' | 'invalid' | 'stale';
+import { parseSnapshot as parseEnvelope } from '../../../shared/client/snapshot';
+import type { Metric, Snapshot } from '../../../shared/client/snapshot';
 
-export interface MetricSource {
-  entityId: string;
-  label: string;
-  value: number | null;
-  unit: string;
-  status: string;
-  reportedAt: string | null;
-  cachedReportedAt?: string | null;
-  verifiedAt?: string | null;
-  updatedAt?: string | null;
-  freshnessBasis?: 'reported' | 'verified' | 'updated';
-}
-
-export interface Metric {
-  key: string;
-  label: string;
-  value: number | null;
-  unit: string;
-  status: MetricStatus;
-  sources: MetricSource[];
-  estimated?: boolean;
-  detail?: string;
-}
+export { STATUS_LABELS } from '../../../shared/client/snapshot';
+export type { Metric, MetricSource, MetricStatus } from '../../../shared/client/snapshot';
 
 export type MetricKey = 'pv' | 'inverter' | 'batterySoc' | 'batteryPower' | 'grid'
   | 'heatPump' | 'wallboxCarport' | 'wallboxAnbau' | 'houseTotal' | 'houseOther'
   | 'dailyYield' | 'peak';
 
-export interface EnergySnapshot {
-  schemaVersion: 1;
-  appId: 'energy';
-  mode: 'demo' | 'live';
-  connection: 'connected' | 'connecting' | 'disconnected' | 'authentication_failed';
-  generatedAt: string;
-  metrics: Record<string, Metric>;
-  notes: string[];
-  batteryDirectionConfirmed?: boolean;
+export interface EnergySnapshot extends Snapshot {
+  batteryDirectionConfirmed: boolean;
 }
-
-export interface Session {
-  authenticated: boolean;
-  mode: 'ingress' | 'lan';
-  demo: boolean;
-}
-
-export interface HostedApp {
-  id: string;
-  name: string;
-  version: string;
-  url: string;
-}
-
-export const STATUS_LABELS: Record<MetricStatus, string> = {
-  ok: 'Aktuell', missing: 'Keine Daten', unavailable: 'Nicht verfügbar',
-  unknown: 'Unbekannt', invalid: 'Ungültiger Messwert', stale: 'Veraltet',
-};
 
 export const METRIC_INFO: Record<MetricKey, { label: string; unit: string; note: string }> = {
   pv: { label: 'Photovoltaik', unit: 'W', note: 'DC-Leistung der Dachanlage. Nicht mit der AC-Leistung des Hybridwechselrichters gleichsetzen. Keine Zuordnung zu einzelnen Verbrauchern.' },
@@ -72,56 +27,11 @@ export const METRIC_INFO: Record<MetricKey, { label: string; unit: string; note:
   peak: { label: 'Gemeldete Spitzenleistung', unit: 'W', note: 'Spitzenwert der bereitgestellten Quelle. Zeitraum und Messgrenze ergeben sich aus den Quelldetails; kein selbst berechneter Browser-Tageshöchstwert.' },
 };
 
-const statuses = new Set(Object.keys(STATUS_LABELS));
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-const finiteOrNull = (value: unknown): number | null =>
-  typeof value === 'number' && Number.isFinite(value) ? value : null;
-
 /** Validate the envelope; a bad individual reading becomes invalid, never zero. */
 export function parseSnapshot(input: unknown): EnergySnapshot | null {
-  if (!isRecord(input) || input.schemaVersion !== 1 || input.appId !== 'energy'
-    || (input.mode !== 'demo' && input.mode !== 'live')
-    || !['connected', 'connecting', 'disconnected', 'authentication_failed'].includes(String(input.connection))
-    || typeof input.generatedAt !== 'string' || !Number.isFinite(Date.parse(input.generatedAt))
-    || !isRecord(input.metrics) || !Array.isArray(input.notes)) return null;
-
-  const metrics: Record<string, Metric> = Object.create(null) as Record<string, Metric>;
-  for (const [key, raw] of Object.entries(input.metrics)) {
-    if (!isRecord(raw)) continue;
-    const value = finiteOrNull(raw.value);
-    let status: MetricStatus = statuses.has(String(raw.status)) ? raw.status as MetricStatus : 'invalid';
-    if ((raw.value !== null && value === null) || (status === 'ok' && value === null)) status = 'invalid';
-    const sources: MetricSource[] = Array.isArray(raw.sources) ? raw.sources.flatMap((source: unknown) => {
-      if (!isRecord(source) || typeof source.entityId !== 'string') return [];
-      const sourceValue = finiteOrNull(source.value);
-      return [{
-        entityId: source.entityId,
-        label: typeof source.label === 'string' ? source.label : source.entityId,
-        value: sourceValue,
-        unit: typeof source.unit === 'string' ? source.unit : '',
-        status: source.value !== null && sourceValue === null ? 'invalid' : typeof source.status === 'string' ? source.status : 'unknown',
-        reportedAt: typeof source.reportedAt === 'string' && Number.isFinite(Date.parse(source.reportedAt)) ? source.reportedAt : null,
-        cachedReportedAt: typeof source.cachedReportedAt === 'string' && Number.isFinite(Date.parse(source.cachedReportedAt)) ? source.cachedReportedAt : null,
-        verifiedAt: typeof source.verifiedAt === 'string' && Number.isFinite(Date.parse(source.verifiedAt)) ? source.verifiedAt : null,
-        updatedAt: typeof source.updatedAt === 'string' && Number.isFinite(Date.parse(source.updatedAt)) ? source.updatedAt : null,
-        ...(source.freshnessBasis === 'reported' || source.freshnessBasis === 'verified' || source.freshnessBasis === 'updated' ? { freshnessBasis: source.freshnessBasis } : {}),
-      }];
-    }) : [];
-    metrics[key] = {
-      key, label: typeof raw.label === 'string' ? raw.label : key,
-      value, unit: typeof raw.unit === 'string' ? raw.unit : '', status, sources,
-      estimated: raw.estimated === true,
-      ...(typeof raw.detail === 'string' ? { detail: raw.detail } : {}),
-    };
-  }
-  return {
-    schemaVersion: 1, appId: 'energy', mode: input.mode,
-    connection: input.connection as EnergySnapshot['connection'],
-    generatedAt: input.generatedAt, metrics,
-    notes: input.notes.filter((note): note is string => typeof note === 'string'),
-    batteryDirectionConfirmed: input.batteryDirectionConfirmed === true,
-  };
+  const envelope = parseEnvelope(input, 'energy');
+  if (!envelope) return null;
+  return { ...envelope, batteryDirectionConfirmed: (input as { batteryDirectionConfirmed?: unknown }).batteryDirectionConfirmed === true };
 }
 
 export function metricFor(snapshot: EnergySnapshot | null, key: MetricKey): Metric {

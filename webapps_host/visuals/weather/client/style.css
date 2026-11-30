@@ -26,6 +26,8 @@
 .compass[data-status="stale"] .needle path { fill: #b3a477; }
 .compass[data-status="missing"] .needle path { fill: #c8cfbd; }
 
+.detail-server-note { font-size: 12px; line-height: 1.65; color: #5d7056; padding: 12px 13px; border-left: 2px solid #9caf84; background: #f1f3e9; border-radius: 0 8px 8px 0; margin: 0 0 12px; }
+
 .empty-note { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 24px; text-align: center; background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); }
 
 @media (max-width: 760px) { .cards { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); } }
