@@ -97,6 +97,7 @@ test('token management is Ingress-only, administrator-only, CSRF-checked and nev
     assert.equal((await fetch(base + '/api/access', as(admin))).status, 200);
     assert.match((await fetch(base + '/admin/')).headers.get('content-type'), /html/);
     assert.match((await fetch(base + '/admin/admin.js')).headers.get('content-type'), /javascript/);
+    assert.match((await fetch(base + '/admin/nav.js')).headers.get('content-type'), /javascript/);
 
     const body = JSON.stringify({ name: 'Wandtablet', visuals: ['energy'] });
     const post = extra => fetch(base + '/api/access', { method: 'POST', body, headers: { 'Content-Type': 'application/json', 'X-Remote-User-Id': admin, ...extra } });

@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.5.0
+
+- **Wetter-Visual mit 3D-Szene** im Stil der Energie-Ansicht: Carport mit Fahrzeug, Wetterstation auf dem Dach (Windmesser dreht sich), Bäume und Hecken. Der **Windsack** hängt bei Windstille, hebt sich mit der Windgeschwindigkeit und flattert stärker; ab etwa 25 km/h steht er waagerecht. Die Richtung ist unerheblich. Schalter für die Animation, Ruhebild bei reduzierter Bewegung.
+- Neue Karte **Windrichtung** mit großer Kompassrose (Marke zeigt, woher der Wind weht).
+- **Temperatur und Luftdruck mit 24-Stunden-Verlauf**. Im Hearth-Rahmen (620 × 690) bleibt nur der Temperaturverlauf, die Karten stehen dort in drei Spalten.
+- Host: Verlauf-Endpunkt `/api/apps/<visual>/history` (rein lesend, 15-Minuten-Raster, 5 Minuten Cache, nur für Messwerte, die der Datendienst dafür freigibt).
+- Zugangs- und Zuordnungsseite haben eine Navigation mit Rücksprung zu jedem Visual.
+
 ## 0.4.1
 
 - Energie-Visual nutzt jetzt wie das Wetter-Visual die gemeinsamen Bausteine unter `shared/client` (Sitzung und Stream, Snapshot-Parser, Basis-Layout). Aussehen und Verhalten bleiben gleich; rund 90 doppelte CSS-Regeln und die eigene Transportlogik entfallen.

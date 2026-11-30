@@ -13,7 +13,7 @@ function cookie(req) { return new RegExp(`(?:^|;\\s*)${ACCESS_COOKIE}=([A-Za-z0-
 const ENTRY = /^\/(?:apps\/([a-z][a-z0-9-]{0,47})\/(?:r\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\/index\.html)?)?$/;
 
 /** LAN access needs a per-device token; Ingress relies on the Home Assistant login. */
-export function createApplication({ dataDir, getSnapshot, subscribe, access = null, mappings = null, listEntities = async () => [], isAdmin = async () => false, demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
+export function createApplication({ dataDir, getSnapshot, subscribe, getHistory = null, access = null, mappings = null, listEntities = async () => [], isAdmin = async () => false, demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
   const app = express(), failures = new Map();
   app.disable('x-powered-by');
   app.use((req, res, next) => {
@@ -77,6 +77,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, access = nu
     };
     app.get('/admin/', (_req, res) => res.sendFile(path.join(adminDir, 'index.html')));
     app.get('/admin/admin.js', (_req, res) => res.sendFile(path.join(adminDir, 'admin.js')));
+    app.get('/admin/nav.js', (_req, res) => res.sendFile(path.join(adminDir, 'nav.js')));
     if (access) {
       app.get('/api/access', requireAdmin, async (_req, res) => {
         res.json({ tokens: access.list(), visuals: (await loadRegistry(dataDir)).map(({ id, name }) => ({ id, name })) });
@@ -165,6 +166,13 @@ export function createApplication({ dataDir, getSnapshot, subscribe, access = nu
     const dataset = await datasetFor(req, req.params.id);
     if (dataset === 'forbidden') return res.sendStatus(403);
     return dataset ? res.json(getSnapshot(dataset)) : res.sendStatus(404);
+  });
+  app.get('/api/apps/:id/history', async (req, res) => {
+    const dataset = await datasetFor(req, req.params.id);
+    if (dataset === 'forbidden') return res.sendStatus(403);
+    const metric = String(req.query.metric ?? '');
+    if (!dataset || !getHistory || !Object.hasOwn(DATASETS[dataset].history ?? {}, metric)) return res.sendStatus(404);
+    try { res.json(await getHistory(dataset, metric)); } catch { res.status(503).json({ error: 'Der Verlauf ist gerade nicht verfügbar.' }); }
   });
   app.get('/api/apps/:id/events', async (req, res) => {
     const dataset = await datasetFor(req, req.params.id);

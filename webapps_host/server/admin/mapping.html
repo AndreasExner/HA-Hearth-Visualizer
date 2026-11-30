@@ -11,7 +11,8 @@
     main { max-width: 860px; margin: 0 auto; }
     h1 { font-size: 24px; margin: 0 0 6px; letter-spacing: -0.04em; }
     p { line-height: 1.55; font-size: 13px; color: #5b6e58; margin: 0 0 12px; }
-    nav { display: flex; gap: 14px; font-size: 13px; margin-bottom: 14px; }
+    nav { display: flex; gap: 14px; font-size: 13px; margin-bottom: 14px; flex-wrap: wrap; }
+    nav .sep { color: #b8bdae; }
     nav a { color: #155f55; }
     nav a[aria-current] { color: #203f38; font-weight: 650; text-decoration: none; }
     .tabs { display: flex; gap: 8px; margin: 14px 0; flex-wrap: wrap; }
@@ -53,7 +54,7 @@
 </head>
 <body>
   <main>
-    <nav aria-label="Verwaltung"><a href="../">Zugänge</a><a href="./" aria-current="page">Zuordnung</a></nav>
+    <nav id="nav" aria-label="Verwaltung"><a href="../">Zugänge</a><a href="./" aria-current="page">Zuordnung</a></nav>
     <h1>Sensorzuordnung</h1>
     <p>Hier legen Sie fest, welche Home-Assistant-Sensoren in den Visuals erscheinen. Änderungen wirken sofort auf alle Displays. <strong>Nicht zugeordnete Messwerte werden ausgeblendet</strong>, ihre Karte verschwindet. Leistungen (W, kWh) können aus mehreren Sensoren addiert werden, alle anderen Messwerte nehmen genau einen Sensor.</p>
     <p id="ha-warning" hidden>Home Assistant ist für die Sensorsuche gerade nicht erreichbar. Sensor-IDs können trotzdem von Hand eingegeben werden (Enter).</p>
@@ -68,6 +69,7 @@
     </section>
   </main>
   <div class="bar"><button id="save" type="button" disabled>Speichern</button><button id="discard" class="quiet" type="button" disabled>Änderungen verwerfen</button></div>
+  <script src="../nav.js"></script>
   <script src="../mapping.js"></script>
 </body>
 </html>

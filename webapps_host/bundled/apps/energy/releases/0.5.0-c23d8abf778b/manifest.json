@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "energy",
+  "name": "Energie und PV · 3D",
+  "dataSource": "energy",
+  "version": "0.5.0-c23d8abf778b",
+  "entry": "index.html",
+  "apiVersion": 1
+}

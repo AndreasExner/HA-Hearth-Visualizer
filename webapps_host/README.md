@@ -29,7 +29,11 @@ Ein kleiner **HA-OS-App-Dienst** für mehrere eigene Webseiten. Die erste App ze
 
 **Weiteres Visual hinzufügen:** eigener Ordner `visuals/<neue-id>/` mit Definition und `client/index.html`; im Client relative Assets und `shared/client/host.ts` für API-Basis/Visual-ID nutzen. Nach Anmeldung liefert `/api/apps/<visual-id>/snapshot` die Daten und `/api/apps/<visual-id>/events` named SSE-`snapshot`-Events. `npm run build`/`npm test`, anschließend das erzeugte Release per unabhängiger Aktivierung oder App-Store-Version installieren. Ein neuer Datentyp braucht bewusst einen neuen Server-Vertrag mit begrenzter Sensorzuordnung, niemals Client-Tokens oder freie Entity-Proxys.
 
-Ausgeliefert werden das Energie-3D-Visual und die Wetteranzeige (Stationswerte, keine Vorhersage).
+Ausgeliefert werden das Energie-3D-Visual und die Wetteransicht (Stationswerte, keine Vorhersage).
+
+**Verlauf:** Datendienste können für einzelne Messwerte einen 24-Stunden-Verlauf anbieten (`history` in `server/datasets/<id>.mjs`; Wetter: Temperatur und Luftdruck). `/api/apps/<visual-id>/history?metric=<schlüssel>` liest ihn aus der HA-Historie: eine kurze, rein lesende Sitzung (`auth` und `history/history_during_period` für genau den zugeordneten Sensor), 15-Minuten-Raster, Einheit wie im Mapping, 5 Minuten Zwischenspeicher. Ohne Verlauf (HA nicht erreichbar, nicht zugeordnet) blendet das Visual die Kurve aus.
+
+**Wetter-Szene:** Der Windsack richtet sich nach der Windgeschwindigkeit (ab etwa 25 km/h waagerecht, darunter hängend mit zunehmendem Flattern, ohne Messwert hängt er; die Windrichtung wird bewusst nicht dargestellt). Die Szene pausiert, wenn sie nicht sichtbar ist, und respektiert reduzierte Bewegung. Fehlt WebGL, entfällt nur die Szene.
 
 ## Lokal entwickeln
 

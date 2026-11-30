@@ -5,6 +5,7 @@ import { connectLive, loadApps } from '../../../shared/client/live';
 import type { LiveState } from '../../../shared/client/live';
 import { STATUS_LABELS, parseSnapshot } from '../../../shared/client/snapshot';
 import type { Metric, Snapshot } from '../../../shared/client/snapshot';
+import type { WeatherScene } from './scene';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Dashboard mount not found');
@@ -33,13 +34,16 @@ type Key = keyof typeof METRICS;
 const keys = Object.keys(METRICS) as Key[];
 const nonNegative = new Set<string>(['humidity', 'terraceHumidity', 'windSpeed', 'windGust', 'rainRate', 'rainDaily']);
 
-const CARDS: { title: string; icon: string; rows: [Key, string][] }[] = [
-  { title: 'Temperatur', icon: 'thermo', rows: [['temperature', 'Außentemperatur'], ['feelsLike', 'Gefühlt'], ['dewPoint', 'Taupunkt']] },
-  { title: 'Wind', icon: 'wind', rows: [['windSpeed', 'Geschwindigkeit'], ['windGust', 'Böen'], ['windDirection', 'Richtung']] },
-  { title: 'Regen', icon: 'rain', rows: [['rainDaily', 'Heute'], ['rainRate', 'Aktuell']] },
-  { title: 'Luft', icon: 'gauge', rows: [['humidity', 'Luftfeuchte'], ['pressure', 'Luftdruck']] },
-  { title: 'Sonne', icon: 'sun', rows: [['solarRadiation', 'Einstrahlung'], ['uvIndex', 'UV-Index'], ['solarLux', 'Helligkeit']] },
-  { title: 'Terrasse', icon: 'home', rows: [['terraceTemperature', 'Temperatur'], ['terraceHumidity', 'Luftfeuchte']] },
+type ChartKey = 'temperature' | 'pressure';
+const CHARTS: ChartKey[] = ['temperature', 'pressure'];
+const CARDS: { cls: string; title: string; icon: string; rows: [Key, string][]; chart?: ChartKey; rose?: boolean }[] = [
+  { cls: 'card-temp', title: 'Temperatur', icon: 'thermo', rows: [['temperature', 'Außentemperatur'], ['feelsLike', 'Gefühlt'], ['dewPoint', 'Taupunkt']], chart: 'temperature' },
+  { cls: 'card-air', title: 'Luft', icon: 'gauge', rows: [['pressure', 'Luftdruck'], ['humidity', 'Luftfeuchte']], chart: 'pressure' },
+  { cls: 'card-wind', title: 'Wind', icon: 'wind', rows: [['windSpeed', 'Geschwindigkeit'], ['windGust', 'Böen']] },
+  { cls: 'card-rose', title: 'Windrichtung', icon: 'compass', rows: [['windDirection', 'Wind aus']], rose: true },
+  { cls: 'card-rain', title: 'Regen', icon: 'rain', rows: [['rainDaily', 'Heute'], ['rainRate', 'Aktuell']] },
+  { cls: 'card-sun', title: 'Sonne', icon: 'sun', rows: [['solarRadiation', 'Einstrahlung'], ['uvIndex', 'UV-Index'], ['solarLux', 'Helligkeit']] },
+  { cls: 'card-terrace', title: 'Terrasse', icon: 'home', rows: [['terraceTemperature', 'Temperatur'], ['terraceHumidity', 'Luftfeuchte']] },
 ];
 
 const icons: Record<string, string> = {
@@ -50,6 +54,7 @@ const icons: Record<string, string> = {
   rain: '<path d="M7 15a5 5 0 1 1 1.5-9.8A6 6 0 0 1 20 9a3.5 3.5 0 0 1-1 6.9"/><path d="M8 18v3m4-4v4m4-3v2"/>',
   gauge: '<path d="M4 17a9 9 0 1 1 16 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1.2"/>',
   cloud: '<path d="M7 18a4 4 0 0 1-.6-7.9 5.5 5.5 0 0 1 10.6 1.4A3.3 3.3 0 0 1 17 18Z"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
   lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4m-4 5v2"/>',
   close: '<path d="m6 6 12 12M6 18 18 6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/>',
@@ -57,7 +62,14 @@ const icons: Record<string, string> = {
 };
 const icon = (name: string): string => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name] ?? icons.info}</svg>`;
 
-const compass = `<svg class="compass" viewBox="0 0 64 64" aria-hidden="true" data-compass><circle cx="32" cy="32" r="26"/><text x="32" y="13" class="north">N</text><text x="54" y="35">O</text><text x="32" y="58">S</text><text x="10" y="35">W</text><g class="needle" data-needle><path d="M32 4 38 17H26Z"/></g></svg>`;
+// Wind direction is where the wind comes from: the marker sits on the ring at that bearing and points inward.
+function roseSvg(): string {
+  const at = (radius: number, degrees: number): [string, string] => [(50 + radius * Math.sin(degrees * Math.PI / 180)).toFixed(1), (50 - radius * Math.cos(degrees * Math.PI / 180)).toFixed(1)];
+  const ticks = Array.from({ length: 16 }, (_, index) => { const [x1, y1] = at(46, index * 22.5); const [x2, y2] = at(index % 4 === 0 ? 38 : 42, index * 22.5); return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`; }).join('');
+  const labels = ['N', 'NO', 'O', 'SO', 'S', 'SW', 'W', 'NW'].map((text, index) => { const [x, y] = at(29, index * 45); return `<text x="${x}" y="${y}"${index === 0 ? ' class="north"' : ''}>${text}</text>`; }).join('');
+  return `<svg class="rose" viewBox="0 0 100 100" aria-hidden="true" data-compass><circle cx="50" cy="50" r="47"/>${ticks}${labels}<path class="star" d="M50 36 53 47 64 50 53 53 50 64 47 53 36 50 47 47Z"/><g class="needle" data-needle><path d="M43 2 57 2 50 16Z"/></g></svg>`;
+}
+const chart = (key: ChartKey): string => `<div class="chart chart-${key}" data-chart="${key}" role="img" hidden><svg viewBox="0 0 200 60" preserveAspectRatio="none" aria-hidden="true"><path class="area" d=""/><path class="line" d=""/></svg><div class="chart-axis"><span>vor 24 h</span><span class="chart-range"></span><span>jetzt</span></div></div>`;
 
 app.innerHTML = `
   <main class="dashboard" id="dashboard" aria-label="Wetter am Haus">
@@ -71,9 +83,15 @@ app.innerHTML = `
       <div class="app-switcher"><button class="icon-button" id="apps-button" type="button" aria-label="Lokale Apps anzeigen" aria-expanded="false" aria-controls="apps-menu">${icon('layers')}</button><div class="apps-menu" id="apps-menu" hidden><p>Lokale Apps</p><div id="apps-list">Wird geladen.</div></div></div>
     </header>
     <section class="cards" id="cards" aria-label="Messwerte">
-      ${CARDS.map((card) => `<article class="card" data-card>
-        <header><span class="card-icon">${icon(card.icon)}</span><h2>${card.title}</h2>${card.icon === 'wind' ? compass : ''}</header>
-        ${card.rows.map(([key, label]) => `<button type="button" class="row" data-metric="${key}"><span class="row-label">${label}</span><span class="reading" data-reading="${key}">—</span><span class="metric-quality" data-quality="${key}" hidden></span></button>`).join('')}
+      <article class="card scene-card" id="scene-card" aria-label="Illustration: Carport mit Wetterstation und Windsack">
+        <div class="scene-stage" id="scene-stage"></div>
+        <span class="scene-hint">Der Windsack zeigt die Windstärke</span>
+        <button type="button" class="motion-button" id="motion-button" aria-pressed="true">Animation an</button>
+      </article>
+      ${CARDS.map((card) => `<article class="card ${card.cls}" data-card>
+        <header><span class="card-icon">${icon(card.icon)}</span><h2>${card.title}</h2></header>
+        ${card.rows.map(([key, label]) => `<button type="button" class="row" data-metric="${key}">${card.rose ? roseSvg() : ''}<span class="row-label">${label}</span><span class="reading" data-reading="${key}">—</span><span class="metric-quality" data-quality="${key}" hidden></span></button>`).join('')}
+        ${card.chart ? chart(card.chart) : ''}
       </article>`).join('')}
       <p class="empty-note" id="empty-note" hidden>Dem Wetter-Datendienst sind keine Sensoren zugeordnet.</p>
     </section>
@@ -116,6 +134,10 @@ const CARDINALS = ['N', 'NNO', 'NO', 'ONO', 'O', 'OSO', 'SO', 'SSO', 'S', 'SSW',
 let live: LiveState<Snapshot> = { snapshot: null, session: null, online: false, connecting: true, timedOut: false, invalid: false, needsAccess: false, accessMessage: '' };
 let selected: Key | null = null;
 let appsLoadedFor: unknown = null;
+let scene: WeatherScene | null = null;
+let destroyed = false;
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let motionEnabled = !reducedMotion.matches;
 
 function number(value: number, unit: string): string {
   const [min, max] = FRACTION[unit] ?? [0, 2];
@@ -192,12 +214,11 @@ function paintCards(): void {
     quality.dataset.status = metric.status;
   }
   const direction = metricOf('windDirection');
-  const compassElement = document.querySelector<SVGElement>('[data-compass]');
-  if (compassElement) {
-    compassElement.style.display = isMapped('windDirection') ? '' : 'none';
-    const needle = compassElement.querySelector<SVGElement>('[data-needle]');
+  const rose = document.querySelector<SVGElement>('[data-compass]');
+  if (rose) {
+    const needle = rose.querySelector<SVGElement>('[data-needle]');
     const known = direction.value !== null && (direction.status === 'ok' || direction.status === 'stale');
-    compassElement.dataset.status = known ? direction.status : 'missing';
+    rose.dataset.status = known ? direction.status : 'missing';
     if (needle) needle.style.transform = `rotate(${known && direction.value !== null ? direction.value : 0}deg)`;
   }
   element('empty-note').hidden = !snapshot || Object.keys(snapshot.metrics).length > 0;
@@ -292,11 +313,81 @@ async function paintApps(): Promise<void> {
   } catch { list.textContent = 'App-Liste derzeit nicht verfügbar.'; }
 }
 
+// 24 h curves come from the host's read-only history endpoint; they are drawn only when it delivered a usable series.
+const histories: Partial<Record<ChartKey, [number, number][]>> = {};
+let historyFor: unknown = null;
+function paintCharts(): void {
+  for (const target of document.querySelectorAll<HTMLElement>('[data-chart]')) {
+    const key = target.dataset.chart as ChartKey;
+    const points = histories[key];
+    if (!points || points.length < 2 || !isMapped(key) || live.needsAccess) { target.hidden = true; continue; }
+    target.hidden = false;
+    const values = points.map((point) => point[1]);
+    const low = Math.min(...values), high = Math.max(...values);
+    const span = Math.max(high - low, key === 'pressure' ? 2 : 1), middle = (low + high) / 2;
+    const min = middle - span * 0.55, max = middle + span * 0.55;
+    const first = points[0]![0], last = points[points.length - 1]![0];
+    const x = (time: number): number => (time - first) / (last - first || 1) * 200;
+    const y = (value: number): number => 56 - (value - min) / (max - min) * 52;
+    const line = points.map((point, index) => `${index ? 'L' : 'M'}${x(point[0]).toFixed(1)} ${y(point[1]).toFixed(1)}`).join(' ');
+    target.querySelector('.line')!.setAttribute('d', line);
+    target.querySelector('.area')!.setAttribute('d', `${line} L200 60 L0 60 Z`);
+    const unit = METRICS[key].unit;
+    const range = `${number(low, unit)} bis ${number(high, unit)} ${unit}`;
+    target.querySelector('.chart-range')!.textContent = range;
+    target.setAttribute('aria-label', `Verlauf der letzten 24 Stunden: ${range}`);
+  }
+}
+
+async function loadHistory(): Promise<void> {
+  if (!live.session || live.needsAccess || destroyed) return;
+  for (const key of CHARTS) {
+    if (!isMapped(key)) { delete histories[key]; continue; }
+    try {
+      const response = await fetch(api(`apps/${visualId}/history?metric=${key}`), { credentials: 'same-origin', cache: 'no-store' });
+      if (!response.ok) { delete histories[key]; continue; }
+      const data = await response.json() as { points?: unknown };
+      histories[key] = Array.isArray(data.points)
+        ? data.points.filter((point): point is [number, number] => Array.isArray(point) && point.length === 2 && Number.isFinite(point[0]) && Number.isFinite(point[1]))
+        : [];
+    } catch { /* keep the previous curve */ }
+  }
+  if (!destroyed) paintCharts();
+}
+
+function paintScene(): void {
+  const speed = metricOf('windSpeed');
+  scene?.update(live.online && speed.status === 'ok' ? speed.value : null);
+}
+
+function paintMotion(): void {
+  const effective = motionEnabled && !reducedMotion.matches;
+  scene?.setMotion(effective);
+  const button = element<HTMLButtonElement>('motion-button');
+  button.setAttribute('aria-pressed', String(effective));
+  button.textContent = reducedMotion.matches ? 'Bewegung reduziert' : effective ? 'Animation an' : 'Animation aus';
+  button.disabled = reducedMotion.matches;
+}
+
+async function initializeScene(): Promise<void> {
+  try {
+    const module = await import('./scene');
+    if (destroyed) return;
+    scene = new module.WeatherScene(element('scene-stage'), { onState: (state) => { element('scene-card').hidden = state === 'unsupported'; } });
+    paintMotion();
+    paintScene();
+  } catch { if (!destroyed) element('scene-card').hidden = true; }
+}
+
 function render(): void {
   paintConnection();
   paintCards();
   paintNote();
   paintAccess();
+  paintScene();
+  if (live.needsAccess) historyFor = null;
+  else if (live.session && live.snapshot && historyFor !== live.session) { historyFor = live.session; void loadHistory(); }
+  paintCharts();
   if (selected && detailDialog.open) renderDetail(selected);
   void paintApps();
 }
@@ -330,6 +421,18 @@ element('apps-button').addEventListener('click', () => {
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !element('apps-menu').hidden) { element('apps-menu').hidden = true; element('apps-button').setAttribute('aria-expanded', 'false'); element('apps-button').focus(); }
 }, { signal: lifetime.signal });
-window.addEventListener('pagehide', () => lifetime.abort(), { once: true });
+element('motion-button').addEventListener('click', () => { motionEnabled = !motionEnabled; paintMotion(); }, { signal: lifetime.signal });
+reducedMotion.addEventListener('change', paintMotion);
+const historyTimer = window.setInterval(() => { if (!document.hidden) void loadHistory(); }, 300_000);
+window.addEventListener('pagehide', () => {
+  destroyed = true;
+  lifetime.abort();
+  window.clearInterval(historyTimer);
+  reducedMotion.removeEventListener('change', paintMotion);
+  scene?.dispose();
+  scene = null;
+}, { once: true });
 
+paintMotion();
 render();
+void initializeScene();
