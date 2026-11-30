@@ -232,7 +232,10 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
       const knownId = (await readdir(apps)).find(name => name === id);
       const knownVersion = knownId && (await readdir(path.join(apps, knownId, 'releases'))).find(name => name === version);
       if (!knownVersion) return res.sendStatus(404);
-      const root = await realpath(path.join(apps, knownId, 'releases', knownVersion)), asset = await realpath(path.join(root, decoded));
+      const root = await realpath(path.join(apps, knownId, 'releases', knownVersion));
+      const candidate = path.resolve(root, `.${decoded}`);
+      if (!candidate.startsWith(root + path.sep)) return res.sendStatus(403);
+      const asset = await realpath(candidate);
       const relative = path.relative(root, asset);
       if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return res.sendStatus(403);
       const extension = path.extname(relative);
