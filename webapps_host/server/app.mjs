@@ -1,7 +1,7 @@
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import path from 'node:path';
-import { realpath } from 'node:fs/promises';
+import { realpath, readdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { loadRegistry, SAFE_ID, SAFE_VERSION } from './releases.mjs';
 import { ACCESS_COOKIE, COOKIE_SECONDS, AccessError } from './access.mjs';
@@ -207,7 +207,6 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
   app.use('/apps/:id/r/:version', async (req, res, next) => {
     const { id, version } = req.params;
     if (!SAFE_ID.test(id) || !SAFE_VERSION.test(version)) return res.sendStatus(404);
-    const directory = path.join(dataDir, 'apps', id, 'releases', version);
     let decoded; try { decoded = decodeURIComponent(req.path); } catch { return res.sendStatus(400); }
     if (decoded.split(/[\\/]/).some(part => part.startsWith('.')) || decoded.includes('\0')) return res.sendStatus(404);
     // Browsers, Ingress and bookmarks can remember the final /r/<old>/ URL.
@@ -223,7 +222,12 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
       res.setHeader('X-Visual-Version', version);
     }
     try {
-      const root = await realpath(directory), asset = await realpath(path.join(root, decoded));
+      // The directory comes from the folders that exist, never from the URL text itself.
+      const apps = path.join(dataDir, 'apps');
+      const knownId = (await readdir(apps)).find(name => name === id);
+      const knownVersion = knownId && (await readdir(path.join(apps, knownId, 'releases'))).find(name => name === version);
+      if (!knownVersion) return res.sendStatus(404);
+      const root = await realpath(path.join(apps, knownId, 'releases', knownVersion)), asset = await realpath(path.join(root, decoded));
       const relative = path.relative(root, asset);
       if (!relative || relative.startsWith('..') || path.isAbsolute(relative)) return res.sendStatus(403);
       const extension = path.extname(relative);
