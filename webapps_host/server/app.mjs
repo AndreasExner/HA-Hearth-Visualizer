@@ -1,4 +1,5 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import path from 'node:path';
 import { realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +17,8 @@ const ENTRY = /^\/(?:apps\/([a-z][a-z0-9-]{0,47})\/(?:r\/[A-Za-z0-9][A-Za-z0-9._
 export function createApplication({ dataDir, getSnapshot, subscribe, getHistory = null, access = null, mappings = null, listEntities = async () => [], isAdmin = async () => false, demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
   const app = express(), failures = new Map();
   app.disable('x-powered-by');
+  // Generous for page loads, SSE reconnects and polling; behind Ingress all clients share the Supervisor address.
+  app.use(rateLimit({ windowMs: 60_000, limit: 1500, standardHeaders: 'draft-7', legacyHeaders: false, validate: { xForwardedForHeader: false }, skip: req => req.path === '/health' }));
   app.use((req, res, next) => {
     if (ingress && req.socket.remoteAddress?.replace('::ffff:', '') !== ingressProxy) return res.sendStatus(403);
     res.setHeader('X-Content-Type-Options', 'nosniff');

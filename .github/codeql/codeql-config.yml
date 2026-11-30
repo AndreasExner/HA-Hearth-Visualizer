@@ -1,0 +1,6 @@
+# Generated bundles and release copies are build output, not hand-written source.
+paths-ignore:
+  - webapps_host/bundled
+  - webapps_host/build
+  - webapps_host/ha-package
+  - webapps_host/node_modules

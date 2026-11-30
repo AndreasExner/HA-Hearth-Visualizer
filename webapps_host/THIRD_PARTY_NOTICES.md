@@ -5,6 +5,7 @@ Die App verwendet die folgenden direkten Abhängigkeiten. Die MIT-Lizenz dieses 
 | Paket | Verwendung | Lizenz / Quelle |
 | --- | --- | --- |
 | express | HTTP-Server | MIT – https://github.com/expressjs/express |
+| express-rate-limit | Anfragebegrenzung | MIT – https://github.com/express-rate-limit/express-rate-limit |
 | ws | HA-WebSocket | MIT – https://github.com/websockets/ws |
 | three | Gebündelte Browser-3D-Grafik | MIT – https://github.com/mrdoob/three.js |
 | @types/three | Entwicklung | MIT – https://github.com/DefinitelyTyped/DefinitelyTyped |

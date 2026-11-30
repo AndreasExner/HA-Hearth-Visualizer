@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.6.2
+
+- Host: Anfragebegrenzung (1500 Anfragen pro Minute und Client-Adresse, `/health` ausgenommen) als zusätzlicher Schutz; normale Nutzung ist nicht betroffen.
+- Code-Scanning prüft nur noch Quellcode, nicht mehr die gebauten Releases.
+
 ## 0.6.1
 
 - Verlaufskurven: Mit der Maus (oder dem Finger auf dem iPad) über die Kurve fahren zeigt eine senkrechte Linie mit Punkt sowie Wert und Uhrzeit des nächstgelegenen Messpunkts. Gilt für alle Kurven in beiden Visuals.
