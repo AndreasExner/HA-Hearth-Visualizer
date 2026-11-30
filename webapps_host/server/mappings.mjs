@@ -20,7 +20,7 @@ async function atomicWrite(file, contents) {
 export async function openMappingStore(dataDir, datasets, { onChange = () => {} } = {}) {
   const current = {};
   for (const [id, dataset] of Object.entries(datasets)) current[id] = dataset.validate(JSON.parse(await readFile(path.join(dataDir, `${id}.json`), 'utf8')));
-  let queue = Promise.resolve();
+  let queue = Promise.resolve(), lastStamp = 0;
   const serialized = task => (queue = queue.then(task, task));
   const dataset = id => { if (!Object.hasOwn(datasets, id)) throw new MappingError('Unbekannter Datendienst.', 404); return datasets[id]; };
   const historyDir = id => path.join(dataDir, 'mapping-history', id);
@@ -30,7 +30,8 @@ export async function openMappingStore(dataDir, datasets, { onChange = () => {} 
     try { spec.validate(next); } catch (error) { throw new MappingError(error.message); }
     if (JSON.stringify(next) === JSON.stringify(current[id])) return false;
     await mkdir(historyDir(id), { recursive: true });
-    await atomicWrite(path.join(historyDir(id), `${Date.now()}.json`), JSON.stringify({ by: by ?? null, mapping: current[id] }));
+    lastStamp = Math.max(Date.now(), lastStamp + 1); // two saves in one millisecond must not share a file
+    await atomicWrite(path.join(historyDir(id), `${lastStamp}.json`), JSON.stringify({ by: by ?? null, mapping: current[id] }));
     const files = (await readdir(historyDir(id))).filter(name => SNAPSHOT_NAME.test(name)).sort();
     for (const name of files.slice(0, Math.max(0, files.length - HISTORY_KEEP))) await rm(path.join(historyDir(id), name), { force: true });
     await atomicWrite(path.join(dataDir, `${id}.json`), JSON.stringify(next, null, 2));
