@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.8.0
+
+- **Neues Visual „Haus“** (`/apps/house/`): schematisches isometrisches Haus nach den Bauplan-Zeichnungen, von Südost gesehen (SVG, kein WebGL).
+  - **Startseite:** Das Haus füllt die Seite, ohne Karten. Erdgeschoss und Dachgeschoss sind anklickbar. Es erscheinen nur Hinweise: offene Fenster und Werte außerhalb des guten Bereichs (18 bis 28 °C, 40 bis 65 % Luftfeuchte). Sind alle Werte gut, steht dort „Keine Auffälligkeiten“.
+  - **Etagen:** Je Etage eine Ansicht (`?floor=eg` oder `?floor=dg`, auch direkt in Hearth einbettbar) mit kompakten Raumwerten: Temperatur, Luftfeuchte, Soll-Temperatur der Ventile, offenes Fenster. Die Raumfläche färbt sich bei zu kalt, zu warm, zu trocken oder zu feucht. Die Batterie erscheint nur, wenn sie bei höchstens 20 % liegt oder als schwach gemeldet wird.
+  - Antippen eines Raums öffnet einen Dialog mit allen Werten, 24-Stunden-Verlauf für Temperatur und Luftfeuchte und den Messquellen.
+  - Die Raumnamen der Pläne weichen von den echten ab (z. B. Küche = Esszimmer, Eltern = Empore); angezeigt werden die echten Namen.
+  - Die Temperatur der Heizkörperventile wird bewusst nicht verwendet, nur ihre Soll-Temperatur. Räume ohne Thermometer (derzeit Esszimmer) zeigen „kein Thermometer“.
+- Neuer Datendienst `house` mit 62 Messwerten, vorbelegt mit den TP-Link-Geräten (`/config/house.json`, beim Update automatisch angelegt). Im Zuordnungseditor sind die Messwerte nach Raum gruppiert.
+- Der Datendienst-Vertrag kennt jetzt Ein/Aus-Werte (`binary_sensor.*`, z. B. Fensterkontakt und „Batterie schwach“) und das Lesen eines Attributs von `climate.*` (Soll-Temperatur). Alles bleibt rein lesend.
+- Einstiegs-Weiterleitungen behalten den Parameter `floor` (nur `eg` oder `dg`).
+
 ## 0.7.1
 
 - Wärmepumpe: Die Markierung am Heizkreis heißt jetzt „Heizung“, bei Puffer und Warmwasser entfallen die Literangaben, die Beschriftung der Erdsonde ist entfernt.

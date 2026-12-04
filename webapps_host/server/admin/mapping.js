@@ -4,7 +4,8 @@ const messages = {
   403: 'Nur Home-Assistant-Administratoren dürfen die Verwaltung nutzen.',
   503: 'Die Administratorprüfung ist gerade nicht möglich. App-Protokoll prüfen.',
 };
-const ENTITY = /^(?:sensor|input_number)\.[a-z0-9_]+$/;
+const ENTITY = /^(?:sensor|input_number|binary_sensor|climate)\.[a-z0-9_]+$/;
+const unitLabel = unit => ({ UV: 'Index', COP: 'COP', Kurve: 'Kennzahl', bool: 'Ein/Aus' })[unit] ?? unit;
 let data = null, currentId = null, draft = {}, settings = {}, dirty = false;
 
 function say(text, error = false) {
@@ -44,7 +45,7 @@ function chip(metric, entity) {
   const info = document.createElement('small');
   let warn = '';
   if (entity.found === false) warn = 'In Home Assistant nicht gefunden.';
-  else if (entity.compatible === false) warn = `Einheit „${entity.unit || 'ohne'}“ passt nicht zu ${metric.unit}.`;
+  else if (entity.compatible === false) warn = `Passt nicht zu diesem Messwert (${unitLabel(metric.unit)}${entity.unit ? `, Einheit „${entity.unit}“` : ''}).`;
   info.textContent = warn || [entity.name, entity.found ? `${entity.state} ${entity.unit}`.trim() : ''].filter(Boolean).join(' · ');
   info.className = warn ? 'warn' : '';
   item.dataset.warn = String(!!warn);
@@ -88,7 +89,7 @@ function adder(metric) {
         const button = document.createElement('button'); button.type = 'button'; button.disabled = !entity.compatible;
         const code = document.createElement('code'); code.textContent = entity.entityId;
         const small = document.createElement('small');
-        small.textContent = `${entity.name} · ${entity.state} ${entity.unit}`.trim() + (entity.compatible ? '' : ` · Einheit passt nicht zu ${metric.unit}`);
+        small.textContent = `${entity.name} · ${entity.state} ${entity.unit}`.trim() + (entity.compatible ? '' : ` · passt nicht zu ${unitLabel(metric.unit)}`);
         button.append(code, small);
         button.addEventListener('click', () => add(metric, { ...entity, found: true }));
         li.append(button);
@@ -105,7 +106,7 @@ function adder(metric) {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     const id = input.value.trim();
-    if (!ENTITY.test(id)) return say('Eine Sensor-ID hat die Form sensor.name oder input_number.name.', true);
+    if (!ENTITY.test(id)) return say('Eine Sensor-ID hat die Form sensor.name, input_number.name, binary_sensor.name oder climate.name.', true);
     add(metric, { entityId: id, name: '', unit: '', state: '', found: null, compatible: null });
   });
   document.addEventListener('click', event => { if (!box.contains(event.target)) hide(); });
@@ -115,11 +116,12 @@ function adder(metric) {
 
 function renderMetrics() {
   const target = $('metrics');
-  target.replaceChildren(...dataset().metrics.map(metric => {
+  let lastGroup = null;
+  target.replaceChildren(...dataset().metrics.flatMap(metric => {
     const section = document.createElement('section');
     const heading = document.createElement('h2');
     heading.append(metric.label);
-    const unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = metric.unit === 'UV' ? 'Index' : metric.unit === 'COP' ? 'COP' : metric.unit === 'Kurve' ? 'Kennzahl' : metric.unit; heading.append(unit);
+    const unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = unitLabel(metric.unit); heading.append(unit);
     if (metric.required) { const required = document.createElement('span'); required.className = 'req'; required.textContent = 'Pflicht'; heading.append(required); }
     const chips = document.createElement('div'); chips.className = 'chips';
     const entities = draft[metric.key].entities;
@@ -132,7 +134,12 @@ function renderMetrics() {
     input.addEventListener('input', () => { draft[metric.key].stale = input.value; markDirty(); });
     stale.append(label, input);
     section.append(heading, chips, adder(metric), stale);
-    return section;
+    if (metric.group && metric.group !== lastGroup) {
+      lastGroup = metric.group;
+      const title = document.createElement('h3'); title.className = 'group'; title.textContent = metric.group;
+      return [title, section];
+    }
+    return [section];
   }));
   const box = $('settings');
   box.replaceChildren(...dataset().settings.map(setting => {

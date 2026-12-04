@@ -1,0 +1,91 @@
+@charset "UTF-8";
+
+.floor-nav { display: flex; gap: 2px; padding: 3px; background: #ebeee3; border-radius: 12px; flex: 0 0 auto; }
+.floor-nav button { border: 0; background: transparent; min-height: 34px; min-width: 52px; padding: 6px 14px; border-radius: 9px; font-size: 12px; font-weight: 650; color: #667859; }
+.floor-nav button:hover { color: var(--teal); }
+.floor-nav button[aria-pressed="true"] { background: var(--card); color: var(--teal); box-shadow: 0 1px 4px #2c40331f; }
+
+/* The picture fills the page; there are no cards. */
+.stage { position: relative; flex: 1; min-height: 320px; }
+.stage svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; }
+.all-clear { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #52774d; background: #fcfbf7d9; border-radius: 999px; padding: 6px 12px; pointer-events: none; }
+.all-clear::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #67976a; }
+.empty-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: var(--muted); font-size: 13px; padding: 24px; text-align: center; background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+/* House picture */
+.ground { fill: #e2ead5; }
+.street { fill: #d3d5cd; }
+.street-label { font-size: 12px; fill: #8d9283; letter-spacing: 0.12em; }
+.path { fill: #ebe7d9; }
+.wall-top { fill: #f8f6ee; }
+.wall-s { fill: #e9e5d7; }
+.wall-e { fill: #d8d4c5; }
+.gable { fill: #dfdbcc; }
+.window { fill: #8fb0bd; stroke: #f8f6ee; stroke-width: 1.6; }
+.glass { fill: #bdd8d5cc; stroke: #7aa6a4; stroke-width: 1; }
+.glass-roof { fill: #a8cbc8d9; stroke: #7aa6a4; stroke-width: 1; }
+.mullion { stroke: #7aa6a4; stroke-width: 1; fill: none; }
+.roof { fill: #3d454b; stroke: #2a3034; stroke-width: 1.2; stroke-linejoin: round; }
+.roof-line { stroke: #4b545a; stroke-width: 1.2; fill: none; }
+.roof-edge { fill: #2a3034; }
+.ridge { stroke: #20262a; stroke-width: 3; stroke-linecap: round; fill: none; }
+.compass line { stroke: #9aa08f; stroke-width: 1.6; stroke-linecap: round; }
+.compass text { font-size: 13px; fill: #8d9283; font-weight: 650; }
+
+.zone { fill: transparent; cursor: pointer; outline: none; stroke: transparent; stroke-width: 2; stroke-linejoin: round; }
+.zone:hover, .zone:focus-visible { fill: #155f5522; stroke: #155f55; }
+.zone-tag { pointer-events: none; }
+.zone-tag rect { fill: #fcfbf7ee; stroke: #d3dac6; }
+.zone-tag text { font-size: 14px; fill: #3f5c47; text-anchor: middle; font-weight: 650; }
+
+.hint { cursor: pointer; outline: none; }
+.hint rect, .hint-tail { fill: #fff6df; stroke: #e0b04a; stroke-width: 1.2; }
+.hint-tail { stroke-linejoin: round; }
+.hint[data-kind="window"] rect, .hint[data-kind="window"] .hint-tail { fill: #e8f2fa; stroke: #7aa6c4; }
+.hint text { font-size: 15px; font-weight: 650; fill: #6a4f1b; pointer-events: none; }
+.hint[data-kind="window"] text { fill: #2c5f83; }
+.hint-icon { fill: none; stroke: #8a6a22; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.hint[data-kind="window"] .hint-icon { stroke: #2c5f83; }
+.hint:hover rect, .hint:focus-visible rect { stroke-width: 2.4; }
+
+/* Floor pictures */
+.floor { fill: #eef1e4; }
+.floor[data-state="cold"] { fill: #d4e5f3; }
+.floor[data-state="hot"] { fill: #f6d8c1; }
+.floor[data-state="dry"] { fill: #f1e4bf; }
+.floor[data-state="damp"] { fill: #cfe6e1; }
+.floor[data-state="unknown"] { fill: #ebe9df; }
+.floor[data-state="neutral"] { fill: #e6e4da; }
+.low-s { fill: #d8d4c5; }
+.low-e { fill: #c6c2b2; }
+.low-top { fill: #faf9f3; }
+.lbl { text-anchor: middle; fill: #25453f; pointer-events: none; font-variant-numeric: tabular-nums; }
+.lbl-name { font-weight: 650; }
+.lbl-muted { fill: #78806f; }
+.lbl-info { fill: #2c6a96; font-weight: 650; }
+.lbl-alert { fill: #a4531a; font-weight: 650; }
+.lbl-neutral { fill: #a0a696; font-size: 12.5px; }
+.space { cursor: pointer; outline: none; }
+.space .hit { fill: transparent; stroke: transparent; stroke-width: 2; stroke-linejoin: round; }
+.space:hover .hit, .space:focus-visible .hit { fill: #155f5518; stroke: #155f55; }
+
+.detail-badge.info { background: #e3eff8; color: #2c5f83; }
+.detail-dialog .sources-title { margin-top: 16px; }
+
+@media (max-width: 760px) {
+  .floor-nav { order: 3; width: 100%; justify-content: center; }
+  .floor-nav button { flex: 1; }
+}
+
+/* Hearth frames: compact header, the picture takes the rest of the 620 x 690 frame. */
+.embedded .dashboard { padding: 8px 10px 6px; gap: 6px; min-height: 0; height: 100svh; }
+.embedded .page-header { min-height: 40px; gap: 8px; flex-wrap: nowrap; }
+.embedded .brand-mark { width: 36px; height: 36px; border-radius: 11px; }
+.embedded .heading .eyebrow, .embedded .header-subline { display: none; }
+.embedded h1 { font-size: clamp(15px, 3.1vw, 21px); letter-spacing: -0.045em; line-height: 1.12; }
+.embedded .floor-nav { order: 0; width: auto; }
+.embedded .floor-nav button { flex: none; min-width: 44px; min-height: 36px; padding: 6px 10px; }
+.embedded .connection-row .connection-badge span { display: none; }
+.embedded .app-switcher > .icon-button { width: 44px; height: 44px; }
+.embedded .stage { min-height: 0; }
+.embedded .page-footer p { font-size: 8px; }

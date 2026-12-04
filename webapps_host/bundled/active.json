@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
   "apps": {
-    "energy": "0.7.1-29a95d33cd1c",
-    "heatpump": "0.7.1-8f5922c64d28",
-    "weather": "0.7.1-f7d4a9f507df"
+    "energy": "0.8.0-29a95d33cd1c",
+    "heatpump": "0.8.0-8f5922c64d28",
+    "house": "0.8.0-15c73c811efd",
+    "weather": "0.8.0-f7d4a9f507df"
   }
 }

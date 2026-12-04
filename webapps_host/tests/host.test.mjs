@@ -24,8 +24,8 @@ test('LAN API needs a device token cookie; revocation is immediate and ingress i
     assert.equal(wrong.status,302);assert.equal(wrong.headers.get('location'),'/apps/energy/');assert.equal(wrong.headers.get('set-cookie'),null);
     const wrongSecret=await fetch(`${base}/apps/energy/?access=${created.id}.${'b'.repeat(43)}`,{redirect:'manual'});
     assert.equal(wrongSecret.headers.get('set-cookie'),null);
-    const redeemed=await fetch(`${base}/apps/energy/?access=${created.token}&view=embedded&other=ignored`,{redirect:'manual'});
-    assert.equal(redeemed.status,302);assert.equal(redeemed.headers.get('location'),'/apps/energy/?view=embedded');
+    const redeemed=await fetch(`${base}/apps/energy/?access=${created.token}&view=embedded&floor=dg&other=ignored`,{redirect:'manual'});
+    assert.equal(redeemed.status,302);assert.equal(redeemed.headers.get('location'),'/apps/energy/?view=embedded&floor=dg');
     assert.doesNotMatch(redeemed.headers.get('location'),/access|token/i);assert.equal(redeemed.headers.get('referrer-policy'),'no-referrer');
     const set=redeemed.headers.get('set-cookie');assert.match(set,/HttpOnly/i);assert.match(set,/SameSite=Lax/i);assert.match(set,/Max-Age=34560000/);
     const cookie=set.split(';')[0];
@@ -76,8 +76,10 @@ test('two frontend apps share host; activating a release is picked up without se
     const base=`http://127.0.0.1:${server.address().port}`;
     assert.equal((await (await fetch(base+'/api/apps')).json()).length,2);
     assert.match(await (await fetch(base+'/apps/energy/')).text(),/energy-v1/);
-    const embedded=await fetch(base+'/apps/energy/?view=embedded',{redirect:'manual'});
+    const embedded=await fetch(base+'/apps/energy/?view=embedded&floor=eg&floor=attic',{redirect:'manual'});
     assert.equal(embedded.headers.get('location'),'r/v1/index.html?view=embedded');
+    const floor=await fetch(base+'/apps/energy/?view=embedded&floor=eg',{redirect:'manual'});
+    assert.equal(floor.headers.get('location'),'r/v1/index.html?view=embedded&floor=eg');
     const unsupported=await fetch(base+'/apps/energy/?view=other&unrelated=value',{redirect:'manual'});
     assert.equal(unsupported.headers.get('location'),'r/v1/index.html');
     await writeFile(path.join(root,'active.json'),JSON.stringify({schemaVersion:1,apps:{energy:'v2',weather:'v1'}}));

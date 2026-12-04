@@ -49,7 +49,7 @@ export async function openMappingStore(dataDir, datasets, { onChange = () => {} 
       if (!Array.isArray(value?.entityIds) || value.entityIds.some(entity => typeof entity !== 'string')) throw new MappingError(`Ung\u00fcltige Sensorliste: ${metricSpec.label}`);
       const entityIds = [...new Set(value.entityIds.map(entity => entity.trim()))];
       if (entityIds.length > maxEntities(metricSpec.unit)) throw new MappingError(`Höchstens ${maxEntities(metricSpec.unit)} Sensor${maxEntities(metricSpec.unit) > 1 ? 'en' : ''} je Messwert: ${metricSpec.label}`);
-      const definition = next.metrics[key] ?? { label: metricSpec.label, unit: metricSpec.unit };
+      const definition = next.metrics[key] ?? { label: metricSpec.label, unit: metricSpec.unit, ...(metricSpec.attribute ? { attribute: metricSpec.attribute } : {}) };
       definition.entityIds = entityIds;
       if (value.staleAfterSeconds === null || value.staleAfterSeconds === undefined) delete definition.staleAfterSeconds;
       else definition.staleAfterSeconds = value.staleAfterSeconds;

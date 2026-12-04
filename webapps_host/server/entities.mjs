@@ -22,7 +22,8 @@ export function createEntityLister({ url, token, ttlMs = 30_000, timeoutMs = 10_
             entityId: state.entity_id,
             name: String(state.attributes?.friendly_name ?? ''),
             unit: String(state.attributes?.unit_of_measurement ?? ''),
-            state: String(state.state ?? ''),
+            // A thermostat's useful value is its target temperature, which lives in an attribute.
+            state: state.entity_id.startsWith('climate.') ? String(state.attributes?.temperature ?? '') : String(state.state ?? ''),
           })));
         }
       });

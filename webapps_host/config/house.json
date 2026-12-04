@@ -1,0 +1,513 @@
+{
+  "schemaVersion": 1,
+  "id": "house",
+  "metrics": {
+    "bueroTemp": {
+      "label": "Büro Ela · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.buro_ela_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "bueroHumidity": {
+      "label": "Büro Ela · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.buro_ela_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "bueroBatteryThermo": {
+      "label": "Büro Ela · Batterie Thermometer",
+      "unit": "%",
+      "entityIds": [
+        "sensor.buro_ela_thermometer_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "bueroSetpoint": {
+      "label": "Büro Ela · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.buro_ela_heizkorper_l"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "bueroBatteryValve": {
+      "label": "Büro Ela · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.buro_ela_heizkorper_l_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "bueroSetpoint2": {
+      "label": "Büro Ela · Soll-Temperatur 2",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.buro_ela_heizkorper_r"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "bueroBatteryValve2": {
+      "label": "Büro Ela · Batterie Ventil 2",
+      "unit": "%",
+      "entityIds": [
+        "sensor.buro_ela_heizkorper_r_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "bueroWindow": {
+      "label": "Büro Ela · Fenster geöffnet",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.buro_ela_fensterkontakt_tur"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "bueroBatteryContact": {
+      "label": "Büro Ela · Batterie Fensterkontakt schwach",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.buro_ela_fensterkontakt_batteriestand"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "esszimmerSetpoint": {
+      "label": "Esszimmer · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.esszimmer_heizkorper"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "esszimmerBatteryValve": {
+      "label": "Esszimmer · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.esszimmer_heizkorper_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "gaestewcTemp": {
+      "label": "Gäste WC · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.gaste_wc_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "gaestewcHumidity": {
+      "label": "Gäste WC · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.gaste_wc_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "gaestewcBatteryThermo": {
+      "label": "Gäste WC · Batterie Thermometer",
+      "unit": "%",
+      "entityIds": [
+        "sensor.gaste_wc_thermometer_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "gaestewcSetpoint": {
+      "label": "Gäste WC · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.gaste_wc_heizkorper"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "gaestewcBatteryValve": {
+      "label": "Gäste WC · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.gaste_wc_heizkorper_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "gaestewcWindow": {
+      "label": "Gäste WC · Fenster geöffnet",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.gaste_wc_fensterkontakt_tur"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "gaestewcBatteryContact": {
+      "label": "Gäste WC · Batterie Fensterkontakt schwach",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.gaste_wc_fensterkontakt_batteriestand"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "wintergartenTemp": {
+      "label": "Wintergarten · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.wintergarten_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "wintergartenHumidity": {
+      "label": "Wintergarten · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.wintergarten_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "wintergartenBatteryThermo": {
+      "label": "Wintergarten · Batterie Thermometer",
+      "unit": "%",
+      "entityIds": [
+        "sensor.wintergarten_thermometer_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "wintergartenSetpoint": {
+      "label": "Wintergarten · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.wintergarten_heizkorper"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "wintergartenBatteryValve": {
+      "label": "Wintergarten · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.wintergarten_heizkorper_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "wohnzimmerTemp": {
+      "label": "Wohnzimmer · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.wohnzimmer_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "wohnzimmerHumidity": {
+      "label": "Wohnzimmer · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.wohnzimmer_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "wohnzimmerBatteryThermo": {
+      "label": "Wohnzimmer · Batterie Thermometer",
+      "unit": "%",
+      "entityIds": [
+        "sensor.wohnzimmer_thermometer_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "wohnzimmerSetpoint": {
+      "label": "Wohnzimmer · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.wohnzimmer_links"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "wohnzimmerBatteryValve": {
+      "label": "Wohnzimmer · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.wohnzimmer_links_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "wohnzimmerSetpoint2": {
+      "label": "Wohnzimmer · Soll-Temperatur 2",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.wohnzimmer_rechts"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "wohnzimmerBatteryValve2": {
+      "label": "Wohnzimmer · Batterie Ventil 2",
+      "unit": "%",
+      "entityIds": [
+        "sensor.wohnzimmer_rechts_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "werkstattTemp": {
+      "label": "Werkstatt · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.werkstatt_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "werkstattHumidity": {
+      "label": "Werkstatt · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.werkstatt_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "werkstattBatteryThermo": {
+      "label": "Werkstatt · Batterie Thermometer schwach",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.werkstatt_thermometer_batteriestand"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "abstellraumTemp": {
+      "label": "Abstellraum · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.abstellraum_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "abstellraumHumidity": {
+      "label": "Abstellraum · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.abstellraum_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "abstellraumBatteryThermo": {
+      "label": "Abstellraum · Batterie Thermometer schwach",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.abstellraum_thermometer_batteriestand"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "badTemp": {
+      "label": "Bad · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.bad_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "badHumidity": {
+      "label": "Bad · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.bad_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "badBatteryThermo": {
+      "label": "Bad · Batterie Thermometer",
+      "unit": "%",
+      "entityIds": [
+        "sensor.bad_thermometer_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "badSetpoint": {
+      "label": "Bad · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.bad_heizkorper"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "badBatteryValve": {
+      "label": "Bad · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.bad_heizkorper_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "badWindow": {
+      "label": "Bad · Fenster geöffnet",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.bad_fensterkontakt_tur"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "badBatteryContact": {
+      "label": "Bad · Batterie Fensterkontakt schwach",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.bad_fensterkontakt_batteriestand"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "emporeTemp": {
+      "label": "Empore · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.empore_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "emporeHumidity": {
+      "label": "Empore · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.empore_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "emporeBatteryThermo": {
+      "label": "Empore · Batterie Thermometer",
+      "unit": "%",
+      "entityIds": [
+        "sensor.empore_thermometer_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "emporeSetpoint": {
+      "label": "Empore · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.empore_heizkorper"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "emporeBatteryValve": {
+      "label": "Empore · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.empore_heizkorper_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "andyTemp": {
+      "label": "Schlafzimmer Andy · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.schlafzimmer_andy_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "andyHumidity": {
+      "label": "Schlafzimmer Andy · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.schlafzimmer_andy_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "andyBatteryThermo": {
+      "label": "Schlafzimmer Andy · Batterie Thermometer",
+      "unit": "%",
+      "entityIds": [
+        "sensor.schlafzimmer_andy_thermometer_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "andySetpoint": {
+      "label": "Schlafzimmer Andy · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.schlafzimmer_andy_heizkorper"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "andyBatteryValve": {
+      "label": "Schlafzimmer Andy · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.schlafzimmer_andy_heizkorper_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "andyWindow": {
+      "label": "Schlafzimmer Andy · Fenster geöffnet",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.schlafzimmer_andy_fensterkontakt_tur"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "andyBatteryContact": {
+      "label": "Schlafzimmer Andy · Batterie Fensterkontakt schwach",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.schlafzimmer_andy_fensterkontakt_batteriestand"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "elaTemp": {
+      "label": "Schlafzimmer Ela · Temperatur",
+      "unit": "°C",
+      "entityIds": [
+        "sensor.schlafzimmer_ela_thermometer_temperatur"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "elaHumidity": {
+      "label": "Schlafzimmer Ela · Luftfeuchte",
+      "unit": "%",
+      "entityIds": [
+        "sensor.schlafzimmer_ela_thermometer_luftfeuchtigkeit"
+      ],
+      "staleAfterSeconds": 10800
+    },
+    "elaBatteryThermo": {
+      "label": "Schlafzimmer Ela · Batterie Thermometer",
+      "unit": "%",
+      "entityIds": [
+        "sensor.schlafzimmer_ela_thermometer_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "elaSetpoint": {
+      "label": "Schlafzimmer Ela · Soll-Temperatur",
+      "unit": "°C",
+      "attribute": "temperature",
+      "entityIds": [
+        "climate.schlafzimmer_ela_heizkorper"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "elaBatteryValve": {
+      "label": "Schlafzimmer Ela · Batterie Ventil",
+      "unit": "%",
+      "entityIds": [
+        "sensor.schlafzimmer_ela_heizkorper_batterie"
+      ],
+      "staleAfterSeconds": 604800
+    },
+    "elaWindow": {
+      "label": "Schlafzimmer Ela · Fenster geöffnet",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.schlafzimmer_ela_fensterkontakt_tur"
+      ],
+      "staleAfterSeconds": 86400
+    },
+    "elaBatteryContact": {
+      "label": "Schlafzimmer Ela · Batterie Fensterkontakt schwach",
+      "unit": "bool",
+      "entityIds": [
+        "binary_sensor.schlafzimmer_ela_fensterkontakt_batteriestand"
+      ],
+      "staleAfterSeconds": 604800
+    }
+  }
+}

@@ -14,9 +14,15 @@ export const UNITS = {
   UV: { '': 1, UV: 1, 'UV index': 1, UVI: 1 },
   COP: { '': 1, COP: 1 },
   Kurve: { '': 1 },
+  // On/off sources such as window contacts and low-battery flags: on is 1, off is 0.
+  bool: { '': 1 },
 };
-/** Read-only numeric sources: sensors and number helpers (e.g. a placeholder for an offline sensor). */
-export const ENTITY_ID = /^(?:sensor|input_number)\.[a-z0-9_]+$/;
+/** Read-only sources: sensors, number helpers, binary sensors and climate entities (attributes only). */
+export const ENTITY_ID = /^(?:sensor|input_number|binary_sensor|climate)\.[a-z0-9_]+$/;
+export const DEFAULT_DOMAINS = ['sensor', 'input_number'];
+export const domainOf = entityId => String(entityId).split('.')[0];
+/** Domains a metric may use; a dataset widens this per metric (`domains`). */
+export const domainsOf = spec => spec.domains ?? DEFAULT_DOMAINS;
 const RANGES = { '%': [0, 100], '°': [0, 360] };
 /** Several sensors are summed, which only makes sense for power and energy. */
 export const SUMMABLE = new Set(['W', 'kWh']);
@@ -30,7 +36,8 @@ export function validateMetrics(mapping, dataset) {
   for (const [key, value] of Object.entries(mapping.metrics)) {
     const spec = dataset.metrics[key];
     if (!spec) throw new Error(`Unbekannter Messwert: ${key}`);
-    if (value?.unit !== spec.unit || !UNITS[value.unit] || !Array.isArray(value.entityIds) || value.entityIds.some(id => !ENTITY_ID.test(id))) throw new Error(`Ungültiger Messwert: ${key}`);
+    if (value?.unit !== spec.unit || !UNITS[value.unit] || !Array.isArray(value.entityIds) || value.entityIds.some(id => !ENTITY_ID.test(id) || !domainsOf(spec).includes(domainOf(id)))) throw new Error(`Ungültiger Messwert: ${key}`);
+    if (value.attribute !== spec.attribute) throw new Error(`Ungültiges Attribut: ${key}`);
     if (!value.entityIds.length && spec.required) throw new Error(`Pflichtzuordnung fehlt: ${key}`);
     if (value.entityIds.length > maxEntities(spec.unit)) throw new Error(`Nur ${maxEntities(spec.unit)} Sensor erlaubt: ${key}`);
     if (value.staleAfterSeconds !== undefined && (!Number.isFinite(value.staleAfterSeconds) || value.staleAfterSeconds < 30 || value.staleAfterSeconds > 604_800)) throw new Error('Ungültige Aktualitätsgrenze');
@@ -52,10 +59,18 @@ export function readSensor(entityId, definition, states, now = Date.now(), conne
   const base = { entityId, label: entity?.attributes?.friendly_name ?? entityId, value: null, unit: definition.unit, status: 'missing', reportedAt, cachedReportedAt, verifiedAt, updatedAt, freshnessBasis };
   if (!entity) return base;
   if (entity.state === 'unavailable' || entity.state === 'unknown') return { ...base, status: entity.state };
-  const state = String(entity.state ?? '').trim();
-  if (!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(state)) return { ...base, status: 'invalid' };
-  const factor = UNITS[definition.unit]?.[entity.attributes?.unit_of_measurement ?? ''];
-  const value = Number(state) * factor;
+  let value, factor;
+  if (definition.unit === 'bool') {
+    value = entity.state === 'on' ? 1 : entity.state === 'off' ? 0 : NaN;
+    factor = 1;
+  } else {
+    // An attribute metric (e.g. a thermostat's target) reads that attribute and its own unit instead of the state.
+    const state = String(definition.attribute ? entity.attributes?.[definition.attribute] ?? '' : entity.state ?? '').trim();
+    if (!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(state)) return { ...base, status: 'invalid' };
+    // HA reports climate attributes in the configured unit system and not every integration adds a unit attribute.
+    factor = UNITS[definition.unit]?.[(definition.attribute ? entity.attributes?.temperature_unit ?? definition.unit : entity.attributes?.unit_of_measurement) ?? ''];
+    value = Number(state) * factor;
+  }
   const range = RANGES[definition.unit];
   if (factor === undefined || !Number.isFinite(value) || (range && (value < range[0] || value > range[1]))) return { ...base, status: 'invalid' };
   const timestamp = Date.parse(reportedAt ?? verifiedAt ?? updatedAt);

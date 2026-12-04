@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "house",
+  "name": "Haus",
+  "dataSource": "house",
+  "version": "0.8.0-15c73c811efd",
+  "entry": "index.html",
+  "apiVersion": 1
+}

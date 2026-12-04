@@ -7,11 +7,20 @@ import { loadRegistry, SAFE_ID, SAFE_VERSION } from './releases.mjs';
 import { ACCESS_COOKIE, COOKIE_SECONDS, AccessError } from './access.mjs';
 import { hasDataset, DATASETS } from './datasets/index.mjs';
 import { MappingError } from './mappings.mjs';
-import { UNITS, maxEntities } from './sensors.mjs';
+import { UNITS, maxEntities, domainOf, domainsOf } from './sensors.mjs';
 
 function cookie(req) { return new RegExp(`(?:^|;\\s*)${ACCESS_COOKIE}=([A-Za-z0-9_.-]{1,120})(?:;|$)`).exec(req.headers.cookie ?? '')?.[1]; }
 // Only entry documents may redeem a token, so a redirect can never leave the host.
 const ENTRY = /^\/(?:apps\/([a-z][a-z0-9-]{0,47})\/(?:r\/[A-Za-z0-9][A-Za-z0-9._-]{0,63}\/index\.html)?)?$/;
+
+// Entry redirects keep only these presentation options; anything else is dropped.
+function carried(query, pin = false) {
+  const keep = new URLSearchParams();
+  if (query.view === 'embedded') keep.set('view', 'embedded');
+  if (pin && query.pin === '1') keep.set('pin', '1');
+  if (query.floor === 'eg' || query.floor === 'dg') keep.set('floor', query.floor);
+  return keep.size ? `?${keep}` : '';
+}
 
 /** LAN access needs a per-device token; Ingress relies on the Home Assistant login. */
 export function createApplication({ dataDir, getSnapshot, subscribe, getHistory = null, access = null, mappings = null, listEntities = async () => [], isAdmin = async () => false, demo = false, ingress = false, ingressProxy = '172.30.32.2', allowedFrameOrigins = [], hostVersion = 'development' }) {
@@ -60,10 +69,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
     if (!record) { failed.count++; failures.set(ip, failed); }
     else if (match[1] && !access.allows(record, match[1])) return res.sendStatus(403);
     else res.cookie(ACCESS_COOKIE, access.issueCookie(record), { httpOnly: true, sameSite: 'lax', secure: req.secure, maxAge: COOKIE_SECONDS * 1000, path: '/' });
-    const keep = new URLSearchParams();
-    if (req.query.view === 'embedded') keep.set('view', 'embedded');
-    if (req.query.pin === '1') keep.set('pin', '1');
-    res.redirect(302, `${req.path}${keep.size ? `?${keep}` : ''}`);
+    res.redirect(302, `${req.path}${carried(req.query, true)}`);
   });
 
   app.get('/health', (_req, res) => res.json({ status: 'ok' }));
@@ -93,7 +99,8 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
       app.delete('/api/access/:id', requireAdmin, async (req, res) => res.sendStatus(await access.revoke(req.params.id) ? 204 : 404));
     }
     if (mappings) {
-      const compatible = (metric, entity) => Object.hasOwn(UNITS[metric.unit], entity.unit);
+      // Number values must match the unit; on/off values and attribute metrics only need the right entity type.
+      const compatible = (metric, entity) => domainsOf(metric).includes(domainOf(entity.entityId)) && (!!metric.attribute || metric.unit === 'bool' || Object.hasOwn(UNITS[metric.unit], entity.unit));
       const refuse = (res, error) => {
         if (error instanceof MappingError) return res.status(error.status).json({ error: error.message });
         throw error;
@@ -113,7 +120,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
               metrics: Object.entries(spec.metrics).map(([key, metric]) => {
                 const definition = mapping.metrics[key];
                 return {
-                  key, label: metric.label, unit: metric.unit, required: metric.required, maxEntities: maxEntities(metric.unit), staleAfterSeconds: definition?.staleAfterSeconds ?? null,
+                  key, label: metric.label, group: metric.group ?? null, unit: metric.unit, required: metric.required, maxEntities: maxEntities(metric.unit), staleAfterSeconds: definition?.staleAfterSeconds ?? null,
                   entities: (definition?.entityIds ?? []).map(entityId => {
                     const entity = known?.get(entityId);
                     return { entityId, found: known ? !!entity : null, name: entity?.name ?? '', unit: entity?.unit ?? '', state: entity?.state ?? '', compatible: entity ? compatible(metric, entity) : null };
@@ -199,7 +206,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
     const entry = (await loadRegistry(dataDir)).find(a => a.id === req.params.id);
     if (!entry) return res.sendStatus(404);
     // Keep the supported presentation option across the release redirect.
-    const view = req.query.view === 'embedded' ? '?view=embedded' : '';
+    const view = carried(req.query);
     res.setHeader('X-Visual-Version', entry.version);
     res.redirect(302, `r/${entry.version}/index.html${view}`);
   });
@@ -220,7 +227,7 @@ export function createApplication({ dataDir, getSnapshot, subscribe, getHistory 
     if (decoded === '/index.html') {
       const entry = (await loadRegistry(dataDir)).find(app => app.id === id);
       if (entry && entry.version !== version && req.query.pin !== '1') {
-        const view = req.query.view === 'embedded' ? '?view=embedded' : '';
+        const view = carried(req.query);
         res.setHeader('X-Visual-Version', entry.version);
         return res.redirect(302, `../${entry.version}/index.html${view}`);
       }

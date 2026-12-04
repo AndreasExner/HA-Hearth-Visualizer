@@ -51,6 +51,7 @@ The token only unlocks the read-only display (optionally just one visual). It is
 
 ### 5. Hearth layout and security notes
 
+- The house visual has three views: `/apps/house/` (overview), `/apps/house/?floor=eg` and `?floor=dg` open a floor directly, e.g. one Hearth card per floor.
 - The app detects an iframe automatically. Target size in the Hearth content area: about **620 × 690 CSS pixels**. For a quick test append `?view=embedded`.
 - Always use the stable entry `http://<HA-IP>:8100/apps/<visual>/`, not the versioned address (`/r/<version>/…`) you may see after opening it.
 - Use HTTP only in a trusted LAN; HTTPS is recommended. If Hearth runs over HTTPS, serve the app over HTTPS as well.
@@ -119,6 +120,7 @@ Das Token gibt nur die lesende Anzeige frei (optional nur ein Visual). Es ist f�
 
 ### 5. Hearth-Layout und Sicherheitshinweise
 
+- Die Haus-Ansicht hat drei Ansichten: `/apps/house/` (Übersicht), `/apps/house/?floor=eg` und `?floor=dg` öffnen eine Etage direkt, z. B. eine Hearth-Karte je Etage.
 - Die App erkennt einen iframe selbstständig. Zielgröße im Hearth-Inhaltsbereich: etwa **620 × 690 CSS-Pixel**. Zum schnellen Testen `?view=embedded` anhängen.
 - Immer den stabilen Einstieg `http://<HA-IP>:8100/apps/<visual>/` verwenden, nicht die versionierte Adresse (`/r/<version>/…`), die nach dem Öffnen sichtbar wird.
 - HTTP nur im vertrauenswürdigen LAN; HTTPS wird empfohlen. Läuft Hearth über HTTPS, die App ebenfalls über HTTPS anbieten.

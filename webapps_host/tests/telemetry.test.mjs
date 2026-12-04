@@ -126,3 +126,37 @@ test('heat pump dataset: bundled mapping is valid, counters convert from Wh, num
   const tooMany = structuredClone(mapping); tooMany.metrics.bufferTop.entityIds = ['sensor.a', 'sensor.b'];
   assert.throws(() => validate('heatpump', tooMany), /Nur 1 Sensor/);
 });
+test('house dataset: bundled mapping is valid, on/off and attribute values are read, wrong entity types are refused', async () => {
+  const mapping = JSON.parse(await readFile(new URL('../config/house.json', import.meta.url), 'utf8'));
+  validate('house', mapping);
+  const data = build('house', mapping, demo('house', mapping));
+  assert.equal(data.appId, 'house');
+  assert.equal(Object.keys(data.metrics).length, 62);
+  for (const metric of Object.values(data.metrics)) assert.equal(metric.status, 'ok', metric.key);
+  assert.equal(data.metrics.gaestewcWindow.value, 1);
+  assert.equal(data.metrics.badWindow.value, 0);
+  assert.equal(data.metrics.bueroSetpoint2.value, 18);
+  assert.equal(data.metrics.esszimmerSetpoint.sources[0].entityId, 'climate.esszimmer_heizkorper');
+  // The valve's own measured temperature is not a metric at all.
+  assert.equal(Object.keys(mapping.metrics).some(key => /current|valveTemp/i.test(key)), false);
+  assert.equal('esszimmerTemp' in mapping.metrics, false);
+
+  const at = new Date().toISOString();
+  const contact = state => ({ x: { state, attributes: {}, last_updated: at } });
+  assert.equal(readSensor('x', { unit: 'bool' }, contact('on')).value, 1);
+  assert.equal(readSensor('x', { unit: 'bool' }, contact('off')).value, 0);
+  assert.equal(readSensor('x', { unit: 'bool' }, contact('maybe')).status, 'invalid');
+  assert.equal(readSensor('x', { unit: 'bool' }, contact('unavailable')).status, 'unavailable');
+  const thermostat = { x: { state: 'heat', attributes: { temperature: 19.5, current_temperature: 25.4 }, last_updated: at } };
+  assert.equal(readSensor('x', { unit: '°C', attribute: 'temperature' }, thermostat).value, 19.5);
+  assert.equal(readSensor('x', { unit: '°C', attribute: 'temperature' }, { x: { ...thermostat.x, attributes: {} } }).status, 'invalid');
+
+  const wrongType = structuredClone(mapping); wrongType.metrics.badTemp.entityIds = ['climate.bad_heizkorper'];
+  assert.throws(() => validate('house', wrongType), /Ungültiger Messwert/);
+  const sensorForThermostat = structuredClone(mapping); sensorForThermostat.metrics.badSetpoint.entityIds = ['sensor.bad_thermometer_temperatur'];
+  assert.throws(() => validate('house', sensorForThermostat), /Ungültiger Messwert/);
+  const noAttribute = structuredClone(mapping); delete noAttribute.metrics.badSetpoint.attribute;
+  assert.throws(() => validate('house', noAttribute), /Attribut/);
+  const switchAsWindow = structuredClone(mapping); switchAsWindow.metrics.badWindow.entityIds = ['switch.bad_kindersicherung'];
+  assert.throws(() => validate('house', switchAsWindow), /Ungültiger Messwert/);
+});
