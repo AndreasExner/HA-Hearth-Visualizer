@@ -27,12 +27,12 @@ const METRICS = {
   hotWaterTarget: { unit: '°C', note: 'Eingestellte Warmwasser-Solltemperatur.' },
   brineFlow: { unit: '°C', note: 'Soletemperatur von der Erdsonde zur Wärmepumpe.' },
   brineReturn: { unit: '°C', note: 'Soletemperatur von der Wärmepumpe zurück zur Erdsonde.' },
-  electricHeating: { unit: 'kWh', note: 'Aufgenommene elektrische Energie fürs Heizen, Zähler seit Inbetriebnahme.' },
-  electricHotWater: { unit: 'kWh', note: 'Aufgenommene elektrische Energie fürs Warmwasser, Zähler seit Inbetriebnahme.' },
-  environmentHeating: { unit: 'kWh', note: 'Aus dem Erdreich gewonnene Energie fürs Heizen, Zähler seit Inbetriebnahme.' },
-  environmentHotWater: { unit: 'kWh', note: 'Aus dem Erdreich gewonnene Energie fürs Warmwasser, Zähler seit Inbetriebnahme.' },
-  heatHeating: { unit: 'kWh', note: 'Erzeugte Wärme fürs Heizen, Zähler seit Inbetriebnahme.' },
-  heatHotWater: { unit: 'kWh', note: 'Erzeugte Wärme fürs Warmwasser, Zähler seit Inbetriebnahme.' },
+  electricHeating: { unit: 'kWh', note: 'Aufgenommene elektrische Energie fürs Heizen, Tageswert.' },
+  electricHotWater: { unit: 'kWh', note: 'Aufgenommene elektrische Energie fürs Warmwasser, Tageswert.' },
+  environmentHeating: { unit: 'kWh', note: 'Aus dem Erdreich gewonnene Energie fürs Heizen, Tageswert.' },
+  environmentHotWater: { unit: 'kWh', note: 'Aus dem Erdreich gewonnene Energie fürs Warmwasser, Tageswert.' },
+  heatHeating: { unit: 'kWh', note: 'Erzeugte Wärme fürs Heizen, Tageswert.' },
+  heatHotWater: { unit: 'kWh', note: 'Erzeugte Wärme fürs Warmwasser, Tageswert.' },
 } as const;
 type Key = keyof typeof METRICS;
 const keys = Object.keys(METRICS) as Key[];
@@ -43,9 +43,9 @@ const RUNNING_WATTS = 100;
 
 interface TagDef { anchor: AnchorKey; title: string; place: 'above' | 'below'; rows: [Key, string][] }
 const TAGS: TagDef[] = [
-  { anchor: 'heatpump', title: 'Wärmepumpe', place: 'below', rows: [['flowActual', 'Vorlauf Ist'], ['flowTarget', 'Vorlauf Soll']] },
-  { anchor: 'tank', title: 'Warmwasser · 300 l', place: 'above', rows: [['hotWaterActual', 'Ist'], ['hotWaterTarget', 'Soll']] },
-  { anchor: 'buffer', title: 'Puffer · 100 l', place: 'below', rows: [['bufferTop', 'oben'], ['bufferBottom', 'unten']] },
+  { anchor: 'heatpump', title: 'Heizung', place: 'below', rows: [['flowActual', 'Vorlauf Ist'], ['flowTarget', 'Vorlauf Soll']] },
+  { anchor: 'tank', title: 'Warmwasser', place: 'above', rows: [['hotWaterActual', 'Ist'], ['hotWaterTarget', 'Soll']] },
+  { anchor: 'buffer', title: 'Puffer', place: 'below', rows: [['bufferTop', 'oben'], ['bufferBottom', 'unten']] },
   { anchor: 'brine', title: 'Sole', place: 'above', rows: [['brineFlow', 'Vorlauf'], ['brineReturn', 'Rücklauf']] },
 ];
 interface PanelDef { cls: string; title: string; icon: string; rows: [Key, string][] }
@@ -73,9 +73,9 @@ const icon = (name: string): string => `<svg viewBox="0 0 24 24" fill="none" str
 
 const rowHtml = (key: Key, label: string): string => `<button type="button" class="row" data-metric="${key}"><span class="row-label">${label}</span><span class="reading" data-reading="${key}">—</span><span class="metric-quality" data-quality="${key}" hidden></span></button>`;
 const tagHtml = (tag: TagDef): string => `<div class="tag ${tag.place}" data-group data-tag="${tag.anchor}" hidden><h3>${tag.title}</h3>${tag.rows.map(([key, label]) => `<button type="button" class="tag-row" data-metric="${key}"><span>${label}</span><span class="reading" data-reading="${key}">—</span><span class="metric-quality" data-quality="${key}" hidden></span></button>`).join('')}</div>`;
-const panelHtml = (panel: PanelDef): string => `<article class="card scene-panel ${panel.cls}" data-group><header><span class="card-icon">${icon(panel.icon)}</span><h2>${panel.title}</h2></header>${panel.rows.map(([key, label]) => rowHtml(key, label)).join('')}</article>`;
+const panelHtml = (panel: PanelDef): string => `<article class="card scene-panel ${panel.cls}" data-group><header><span class="card-icon">${icon(panel.icon)}</span><h2>${panel.title}</h2></header>${panel.rows.map(([key, label]) => rowHtml(key, label)).join('')}${panel.cls === 'panel-right' ? '<p class="run-state" id="run-state" hidden></p>' : ''}</article>`;
 const energyHtml = (): string => `<article class="card card-energy" data-group>
-        <header><span class="card-icon">${icon('bolt')}</span><h2>Energie</h2><span class="card-hint">Zähler seit Inbetriebnahme</span></header>
+        <header><span class="card-icon">${icon('bolt')}</span><h2>Energie</h2><span class="card-hint">Verbrauch und Ertrag heute</span></header>
         <div class="energy-grid" role="group" aria-label="Energiezähler">
           <span></span>${ENERGY_COLUMNS.map((column) => `<span class="energy-column">${column}</span>`).join('')}
           ${ENERGY_ROWS.map(([name, rowKeys]) => `<span class="energy-row">${name}</span>${rowKeys.map((key) => `<button type="button" class="energy-cell" data-metric="${key}"><span class="reading" data-reading="${key}">—</span><span class="metric-quality" data-quality="${key}" hidden></span></button>`).join('')}`).join('')}
@@ -96,9 +96,9 @@ app.innerHTML = `
     <section class="cards" id="cards" aria-label="Messwerte">
       <section class="card scene-card" id="scene-card" aria-label="Heizraum mit Wärmepumpe, Pufferspeicher, Warmwasserspeicher und Erdsonde">
         <div class="scene-stage" id="scene-stage"></div>
-        <div class="tags" id="tags">${TAGS.map(tagHtml).join('')}<span class="depth-label" id="depth-label">Erdsonde · 2 × 110 m</span></div>
+        <div class="tags" id="tags">${TAGS.map(tagHtml).join('')}</div>
         ${PANELS.map(panelHtml).join('')}
-        <span class="scene-hint">Punkte zeigen den Umlauf, solange die Wärmepumpe Strom aufnimmt</span>
+        <span class="scene-hint">Punkte zeigen den Umlauf, solange die Wärmepumpe läuft</span>
         <button type="button" class="motion-button" id="motion-button" aria-pressed="true">Animation an</button>
       </section>
       ${energyHtml()}
@@ -228,10 +228,24 @@ function paintCards(): void {
       quality.dataset.status = metric.status;
     }
   }
-  const hasScene = TAGS.some((tag) => tag.rows.some(([key]) => isMapped(key)));
-  element('depth-label').hidden = !hasScene;
   element('empty-note').hidden = !snapshot || Object.keys(snapshot.metrics).length > 0;
+  paintRunState();
   positionTags();
+}
+
+function isRunning(): boolean {
+  const power = metricOf('power');
+  return live.online && power.status === 'ok' && power.value !== null && power.value >= RUNNING_WATTS;
+}
+
+// Standby shows no circulation, so say why nothing moves.
+function paintRunState(): void {
+  const state = element('run-state');
+  const power = metricOf('power');
+  state.hidden = !isMapped('power') || !shown(power);
+  const running = isRunning();
+  state.textContent = running ? 'Läuft' : 'Standby';
+  state.dataset.running = String(running);
 }
 
 function positionTags(): void {
@@ -244,9 +258,6 @@ function positionTags(): void {
     tag.style.left = `${Math.min(Math.max(point.x, half + 6), Math.max(half + 6, width - half - 6))}px`;
     tag.style.top = `${point.y}px`;
   }
-  const depth = projected.depth;
-  element('depth-label').style.left = `${depth.x}px`;
-  element('depth-label').style.top = `${depth.y}px`;
 }
 
 const valueOf = (key: Key): number | null => { const metric = metricOf(key); return shown(metric) ? metric.value : null; };
@@ -257,8 +268,7 @@ function paintScene(): void {
     bufferTop: valueOf('bufferTop'), bufferBottom: valueOf('bufferBottom'), hotWater: valueOf('hotWaterActual'), flow: valueOf('flowActual'),
     heatingReturn: valueOf('bufferBottom'), brineFlow: valueOf('brineFlow'), brineReturn: valueOf('brineReturn'),
   });
-  const power = metricOf('power');
-  scene.setRunning(live.online && power.status === 'ok' && power.value !== null && power.value >= RUNNING_WATTS);
+  scene.setRunning(isRunning());
 }
 
 function paintNote(): void {

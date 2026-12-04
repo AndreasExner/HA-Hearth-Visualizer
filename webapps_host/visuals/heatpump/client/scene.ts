@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 export type SceneState = 'ready' | 'unsupported' | 'lost';
-export type AnchorKey = 'heatpump' | 'tank' | 'buffer' | 'brine' | 'depth';
+export type AnchorKey = 'heatpump' | 'tank' | 'buffer' | 'brine';
 export interface SceneCallbacks {
   onState: (state: SceneState) => void;
   onProject: (anchors: Record<AnchorKey, { x: number; y: number }>) => void;
@@ -56,7 +56,7 @@ export class HeatpumpScene {
   private readonly led = new THREE.MeshBasicMaterial({ color: '#9aa39a' });
   private readonly anchors: Record<AnchorKey, THREE.Vector3> = {
     heatpump: new THREE.Vector3(-3.7, 0.02, -1.0), tank: new THREE.Vector3(1.3, 1.78, -1.9), buffer: new THREE.Vector3(-0.4, 0.02, -1.05),
-    brine: new THREE.Vector3(6.05, 0.12, 1.17), depth: new THREE.Vector3(6.05, -1.45, 1.17),
+    brine: new THREE.Vector3(6.05, 0.12, 1.17),
   };
   private readonly projection = {} as Record<AnchorKey, { x: number; y: number }>;
   private readonly scratch = new THREE.Vector3();

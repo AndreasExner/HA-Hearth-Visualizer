@@ -42,7 +42,10 @@
 .tag-row > span:first-child { font-size: 10px; color: #71796d; }
 .tag-row .reading { font-size: 15px; }
 .tag-row .metric-quality { display: none; }
-.depth-label { position: absolute; transform: translate(-50%, 0); font-size: 10px; color: #7b6a4c; background: #f3ebd9cc; border-radius: 6px; padding: 2px 7px; white-space: nowrap; pointer-events: none; }
+.run-state { display: flex; align-items: center; gap: 6px; font-size: 10px; color: #7b8275; padding: 3px 2px 1px; border-top: 1px solid #eceee3; margin-top: 2px; }
+.run-state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #aab2a0; }
+.run-state[data-running="true"] { color: #326651; }
+.run-state[data-running="true"]::before { background: #4cae6b; box-shadow: 0 0 0 3px #4cae6b2a; }
 
 .card-energy { padding-bottom: 12px; }
 .energy-grid { display: grid; grid-template-columns: minmax(92px, auto) repeat(3, minmax(0, 1fr)); align-items: center; gap: 2px 12px; }

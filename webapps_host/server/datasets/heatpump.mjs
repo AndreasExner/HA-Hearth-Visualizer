@@ -39,7 +39,7 @@ export const heatpump = {
     return {
       schemaVersion: 1, appId: 'heatpump', mode, connection, generatedAt: new Date(now).toISOString(),
       metrics: readMetrics(mapping, states, connection, now),
-      notes: ['Messwerte der Erdwärmepumpe; Energiezähler sind Summen seit Inbetriebnahme.'],
+      notes: ['Messwerte der Erdwärmepumpe; Energiewerte gelten für den heutigen Tag.'],
     };
   },
 };
