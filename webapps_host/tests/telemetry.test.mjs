@@ -106,3 +106,23 @@ test('stale inverter and unchanged charging zero block residual until HA confirm
   data=buildSnapshot(config,states,'connected','live',now);
   assert.equal(data.metrics.houseOther.value,1200); assert.equal(data.metrics.houseOther.status,'ok');
 });
+test('heat pump dataset: bundled mapping is valid, counters convert from Wh, number helpers are accepted', async () => {
+  const mapping = JSON.parse(await readFile(new URL('../config/heatpump.json', import.meta.url), 'utf8'));
+  validate('heatpump', mapping);
+  const data = build('heatpump', mapping, demo('heatpump', mapping));
+  assert.equal(data.appId, 'heatpump');
+  assert.equal(Object.keys(data.metrics).length, 18);
+  for (const metric of Object.values(data.metrics)) assert.equal(metric.status, 'ok', metric.key);
+  assert.equal(data.metrics.power.value, 1350);
+  assert.equal(data.metrics.power.sources.length, 3);
+  assert.equal(data.metrics.brineFlow.sources[0].entityId.startsWith('input_number.'), true);
+  const at = new Date().toISOString();
+  const counter = { x: { state: '13000', attributes: { unit_of_measurement: 'Wh' }, last_updated: at } };
+  assert.equal(readSensor('x', { unit: 'kWh' }, counter).value, 13);
+  assert.equal(readSensor('x', { unit: 'COP' }, { x: { state: '4.0', attributes: {}, last_updated: at } }).value, 4);
+  assert.equal(readSensor('x', { unit: 'Kurve' }, { x: { state: '0.7', attributes: {}, last_updated: at } }).value, 0.7);
+  const foreign = structuredClone(mapping); foreign.metrics.flowActual.entityIds = ['climate.exnerhesel_zone_1_circuit_0_climate'];
+  assert.throws(() => validate('heatpump', foreign), /Ungültiger Messwert/);
+  const tooMany = structuredClone(mapping); tooMany.metrics.bufferTop.entityIds = ['sensor.a', 'sensor.b'];
+  assert.throws(() => validate('heatpump', tooMany), /Nur 1 Sensor/);
+});

@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "id": "heatpump",
+  "metrics": {
+    "power": { "label": "Elektrische Leistung", "unit": "W", "entityIds": ["sensor.shelly_warmepumpe_channel_a_power", "sensor.shelly_warmepumpe_channel_b_power", "sensor.shelly_warmepumpe_channel_c_power"], "detail": "Summe der drei Phasen L1 + L2 + L3." },
+    "efficiency": { "label": "Effizienz Heizen", "unit": "COP", "entityIds": ["sensor.exnerhesel_device_0_flexotherm_exclusive_heating_energy_efficiency"], "staleAfterSeconds": 86400 },
+    "heatingCurve": { "label": "Heizkurve", "unit": "Kurve", "entityIds": ["sensor.exnerhesel_circuit_0_heating_curve"], "staleAfterSeconds": 86400 },
+    "outdoorTemperature": { "label": "Außentemperatur", "unit": "°C", "entityIds": ["sensor.exnerhesel_outdoor_temperature"] },
+    "flowActual": { "label": "Vorlauf Ist", "unit": "°C", "entityIds": ["sensor.exnerhesel_circuit_0_current_flow_temperature"] },
+    "flowTarget": { "label": "Vorlauf Soll", "unit": "°C", "entityIds": ["sensor.exnerhesel_circuit_0_flow_temperature_setpoint"] },
+    "bufferTop": { "label": "Puffer oben", "unit": "°C", "entityIds": ["sensor.exnerhesel_top_central_heating_cylinder_temperature"] },
+    "bufferBottom": { "label": "Puffer unten", "unit": "°C", "entityIds": ["sensor.exnerhesel_bottom_central_heating_cylinder_temperature"] },
+    "hotWaterActual": { "label": "Warmwasser Ist", "unit": "°C", "entityIds": ["sensor.exnerhesel_domestic_hot_water_0_tank_temperature"] },
+    "hotWaterTarget": { "label": "Warmwasser Soll", "unit": "°C", "entityIds": ["sensor.exnerhesel_domestic_hot_water_0_setpoint"], "staleAfterSeconds": 86400 },
+    "brineFlow": { "label": "Sole Vorlauf", "unit": "°C", "entityIds": ["input_number.sensor_esp_heizung01_umweltkreis_vorlauf"], "staleAfterSeconds": 604800, "detail": "Platzhalter-Helfer, solange der Sensor offline ist." },
+    "brineReturn": { "label": "Sole Rücklauf", "unit": "°C", "entityIds": ["input_number.sensor_esp_heizung01_umweltkreis_ruecklauf"], "staleAfterSeconds": 604800, "detail": "Platzhalter-Helfer, solange der Sensor offline ist." },
+    "electricHeating": { "label": "Strom · Heizen", "unit": "kWh", "entityIds": ["sensor.exnerhesel_device_0_flexotherm_exclusive_consumed_electrical_energy_heating_2"], "staleAfterSeconds": 86400 },
+    "electricHotWater": { "label": "Strom · Warmwasser", "unit": "kWh", "entityIds": ["sensor.exnerhesel_device_0_flexotherm_exclusive_consumed_electrical_energy_domestic_hot_water_2"], "staleAfterSeconds": 86400 },
+    "environmentHeating": { "label": "Umweltenergie · Heizen", "unit": "kWh", "entityIds": ["sensor.exnerhesel_device_0_flexotherm_exclusive_earned_environment_energy_heating_2"], "staleAfterSeconds": 86400 },
+    "environmentHotWater": { "label": "Umweltenergie · Warmwasser", "unit": "kWh", "entityIds": ["sensor.exnerhesel_device_0_flexotherm_exclusive_earned_environment_energy_domestic_hot_water_2"], "staleAfterSeconds": 86400 },
+    "heatHeating": { "label": "Wärme · Heizen", "unit": "kWh", "entityIds": ["sensor.exnerhesel_device_0_flexotherm_exclusive_heat_generated_heating_2"], "staleAfterSeconds": 86400 },
+    "heatHotWater": { "label": "Wärme · Warmwasser", "unit": "kWh", "entityIds": ["sensor.exnerhesel_device_0_flexotherm_exclusive_heat_generated_domestic_hot_water_2"], "staleAfterSeconds": 86400 }
+  }
+}

@@ -1,9 +1,10 @@
 import { energy } from './energy.mjs';
 import { weather } from './weather.mjs';
+import { heatpump } from './heatpump.mjs';
 import { mappingEntities } from '../sensors.mjs';
 
 /** Server-side data contracts. A visual names one in its manifest (`dataSource`); it never names entities. */
-export const DATASETS = { energy, weather };
+export const DATASETS = { energy, weather, heatpump };
 export const datasetIds = Object.keys(DATASETS);
 export const hasDataset = id => Object.hasOwn(DATASETS, id);
 
@@ -15,5 +16,5 @@ export const allEntities = mappings => [...new Set(Object.values(mappings).flatM
 
 export function demoStates(id, mapping, now = Date.now()) {
   const values = DATASETS[id].demo;
-  return Object.fromEntries(Object.entries(mapping.metrics).flatMap(([key, definition]) => definition.entityIds.map(entityId => [entityId, { entity_id: entityId, state: String((values[key] ?? 0) / definition.entityIds.length), last_updated: new Date(now).toISOString(), attributes: { unit_of_measurement: definition.unit === 'UV' ? '' : definition.unit, friendly_name: definition.label } }])));
+  return Object.fromEntries(Object.entries(mapping.metrics).flatMap(([key, definition]) => definition.entityIds.map(entityId => [entityId, { entity_id: entityId, state: String((values[key] ?? 0) / definition.entityIds.length), last_updated: new Date(now).toISOString(), attributes: { unit_of_measurement: ['UV', 'COP', 'Kurve'].includes(definition.unit) ? '' : definition.unit, friendly_name: definition.label } }])));
 }

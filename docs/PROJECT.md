@@ -2,7 +2,7 @@
 
 Ausführliche Beschreibung (Deutsch) von Aufbau, Betrieb und Entwicklung. Kurzüberblick: [README](../README.md). Installation und Einrichtung: [INSTALL](INSTALL.md).
 
-Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren unabhängigen Visuals**. Das erste Visual ist die 3D-Übersicht „Energie und PV“: Haus, PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkte. Das zweite ist eine Wetteransicht: 3D-Szene mit Carport, Wetterstation und Windsack (er folgt der Windgeschwindigkeit), daneben Kompassrose und Windstärke, darunter Karten mit den Messwerten. Zu jedem sinnvollen Messwert gibt es im Detaildialog einen 24-Stunden-Verlauf (beide Visuals). Jedes Visual hat seine eigene URL und lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
+Home-Assistant-App-Repository für einen kleinen lokalen **Host mit mehreren unabhängigen Visuals**. Das erste Visual ist die 3D-Übersicht „Energie und PV“: Haus, PV, Speicher, Netz, Wärmepumpe und zwei Ladepunkte. Das zweite ist eine Wetteransicht: 3D-Szene mit Carport, Wetterstation und Windsack (er folgt der Windgeschwindigkeit), daneben Kompassrose und Windstärke, darunter Karten mit den Messwerten. Das dritte zeigt die Erdwärmepumpe im Heizraum: Wärmepumpe, Pufferspeicher und Warmwasserspeicher mit ihren Temperaturen, die Sole-Leitung unter der Bodenplatte und die Erdsonde (2 × 110 m); Energiezähler stehen in einer Karte. Zu jedem sinnvollen Messwert gibt es im Detaildialog einen 24-Stunden-Verlauf (alle Visuals). Jedes Visual hat seine eigene URL und lässt sich per iframe in Hearth einbetten – **kein Hearth-Fork oder Hearth-Neubuild nötig**.
 
 ## Updates und Daten
 
@@ -23,6 +23,7 @@ Die gebündelten JS-/CSS-Assets alter Versionen bleiben unverändert, damit lauf
 
 - [webapps_host/visuals/energy](../webapps_host/visuals/energy): vollständige Energie-Oberfläche mit eigenem Client und Visual-Definition.
 - [webapps_host/visuals/weather](../webapps_host/visuals/weather): Wetteransicht (3D-Szene mit Windsack, Kompassrose und Windstärke, Temperatur, Luft, Regen, Sonne, Terrasse; 24-h-Verlauf im Detaildialog).
+- [webapps_host/visuals/heatpump](../webapps_host/visuals/heatpump): Wärmepumpen-Ansicht (3D-Heizraum mit Wärmepumpe, Puffer- und Warmwasserspeicher, Sole-Leitung und Erdsonde; Temperaturen als Markierungen an den Geräten, Energiezähler als Karte). Laufend gilt ab 100 W Leistungsaufnahme.
 - [webapps_host/shared/client](../webapps_host/shared/client): gemeinsame Browser-Helfer für Host-URLs, Transport (Sitzung, Stream, Aktualität), Snapshot-Parser und das Basis-Layout.
 - [webapps_host/server](../webapps_host/server): eine HA-Verbindung, Authentifizierung, statische Auslieferung und explizite read-only Datendienste unter `server/datasets/`.
 - [webapps_host/config](../webapps_host/config): **je eine Sensorzuordnung pro Datendienst** (`energy.json`, `weather.json`), nicht eine Kopie pro Visual.

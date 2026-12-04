@@ -14,6 +14,7 @@
 A Home Assistant app that serves read-only 3D visuals for the Hearth dashboard. Each visual has its own URL and is embedded as an iframe – **no Hearth fork or rebuild required**.
 
 - **Energy & PV:** isometric 3D house with PV, battery, grid, heat pump and two wall boxes, live power flows and total consumption.
+- **Heat pump:** 3D boiler room with heat pump, buffer and hot-water tank, brine line and borehole probe; temperatures on the units, energy counters in one card.
 - **Weather station:** 3D scene with carport and wind sock, compass rose, wind, temperature, air, rain, sun and terrace values.
 - **24 h history** for every meaningful value in the detail dialog, with a cursor showing value and time.
 - **Display only:** no Home Assistant actions, no tokens in the browser, per-device revocable access links.
@@ -27,6 +28,7 @@ A Home Assistant app that serves read-only 3D visuals for the Hearth dashboard. 
 Eine Home-Assistant-App, die schreibgeschützte 3D-Visuals für das Hearth-Dashboard bereitstellt. Jedes Visual hat eine eigene URL und wird per iframe eingebettet – **kein Hearth-Fork und kein Neubuild nötig**.
 
 - **Energie & PV:** isometrisches 3D-Haus mit PV, Speicher, Netz, Wärmepumpe und zwei Wallboxen, Live-Energieflüsse und Gesamtverbrauch.
+- **Wärmepumpe:** 3D-Heizraum mit Wärmepumpe, Puffer- und Warmwasserspeicher, Sole-Leitung und Erdsonde; Temperaturen an den Geräten, Energiezähler in einer Karte.
 - **Wetterstation:** 3D-Szene mit Carport und Windsack, Kompassrose, Wind, Temperatur, Luft, Regen, Sonne und Terrasse.
 - **24-Stunden-Verlauf** zu jedem sinnvollen Messwert im Detaildialog, mit Cursor für Wert und Uhrzeit.
 - **Nur Anzeige:** keine HA-Aktionen, keine Tokens im Browser, Zugangslinks je Gerät einzeln widerrufbar.

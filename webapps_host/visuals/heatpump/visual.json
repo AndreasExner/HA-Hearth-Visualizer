@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "heatpump",
+  "name": "Wärmepumpe",
+  "dataSource": "heatpump"
+}

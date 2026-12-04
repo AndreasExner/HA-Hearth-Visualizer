@@ -1,4 +1,5 @@
 import WebSocket from 'ws';
+import { ENTITY_ID } from './sensors.mjs';
 
 /** Read-only list of HA sensors for the mapping editor: one short WebSocket session
  * that only sends `auth` and `get_states`; the result is cached briefly. */
@@ -17,7 +18,7 @@ export function createEntityLister({ url, token, ttlMs = 30_000, timeoutMs = 10_
         else if (message.type === 'auth_invalid') finish(reject, new Error('Authentifizierung'));
         else if (message.type === 'result' && message.id === 1) {
           if (!message.success || !Array.isArray(message.result)) return finish(reject, new Error('Zustandsliste'));
-          finish(resolve, message.result.filter(state => /^sensor\.[a-z0-9_]+$/.test(state?.entity_id)).map(state => ({
+          finish(resolve, message.result.filter(state => ENTITY_ID.test(state?.entity_id)).map(state => ({
             entityId: state.entity_id,
             name: String(state.attributes?.friendly_name ?? ''),
             unit: String(state.attributes?.unit_of_measurement ?? ''),

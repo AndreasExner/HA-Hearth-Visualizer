@@ -30,7 +30,7 @@
 
 Open **Open Web UI** (Ingress, Home Assistant administrators only) and choose **Access & Mapping → Mapping**.
 
-- Pick the sensor for every measurement. The search checks the unit and shows the current value.
+- Pick the sensor for every measurement (sensors and `input_number` helpers, e.g. as a placeholder for an offline sensor). The search checks the unit and shows the current value.
 - Several sensors are allowed only for power/energy values (they are summed).
 - Set a freshness limit per value and, for battery and grid, the sign convention.
 - Changes apply immediately without a restart; the last ten versions can be restored.
@@ -43,7 +43,7 @@ The preset sensors come from the repository owner's installation, so expect to a
 1. In the same Web UI choose **Manage access**, enter a name for the device and click **Create link**.
 2. Copy the link right away – it is shown only once. It looks like
    `http://<HA-IP>:8100/apps/energy/?access=…&view=embedded`
-   (use `/apps/weather/` for the weather view).
+   (use `/apps/weather/` for the weather view and `/apps/heatpump/` for the heat pump).
 3. Put the link into the iframe card of Hearth (or open it directly in a browser). On first use the host stores a cookie valid for 400 days and removes the token from the address.
 4. A device can be revoked at any time on the same page.
 
@@ -98,7 +98,7 @@ Reload the repository in the app store, create a backup and click **Update**, th
 
 **Weboberfläche öffnen** (Ingress, nur HA-Administratoren) und **Zugänge & Zuordnung → Zuordnung** wählen.
 
-- Für jeden Messwert den Sensor auswählen. Die Suche prüft die Einheit und zeigt den aktuellen Wert.
+- Für jeden Messwert den Sensor auswählen (Sensoren und `input_number`-Helfer, z. B. als Platzhalter für einen ausgefallenen Sensor). Die Suche prüft die Einheit und zeigt den aktuellen Wert.
 - Mehrere Sensoren sind nur bei Leistung/Energie erlaubt (Summe).
 - Je Messwert eine Aktualitätsgrenze, bei Speicher und Netz das Vorzeichen festlegen.
 - Änderungen gelten sofort ohne Neustart; die letzten zehn Stände lassen sich wiederherstellen.
@@ -111,7 +111,7 @@ Die voreingestellten Sensoren stammen aus der Installation des Repository-Eigent
 1. In derselben Weboberfläche **Zugänge verwalten** wählen, einen Namen für das Gerät vergeben und **Link erstellen**.
 2. Den Link sofort kopieren – er wird nur einmal angezeigt. Er sieht so aus:
    `http://<HA-IP>:8100/apps/energy/?access=…&view=embedded`
-   (für die Wetteransicht `/apps/weather/`).
+   (für die Wetteransicht `/apps/weather/`, für die Wärmepumpe `/apps/heatpump/`).
 3. Den Link in die iframe-Karte von Hearth eintragen (oder direkt im Browser öffnen). Beim ersten Aufruf setzt der Host ein 400 Tage gültiges Cookie und entfernt das Token aus der Adresse.
 4. Einzelne Geräte lassen sich auf derselben Seite jederzeit widerrufen.
 

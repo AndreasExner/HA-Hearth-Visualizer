@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.7.0
+
+- **Neues Visual „Wärmepumpe“** (`/apps/heatpump/`): 3D-Heizraum mit Wärmepumpe, Pufferspeicher (100 l) und Warmwasserspeicher (300 l), die Außenwand ist ausgeblendet. Die Sole-Leitung verläuft unter der Bodenplatte neben das Haus und geht dort senkrecht in zwei Bohrlöcher (2 × 110 m, Tiefe gekürzt dargestellt).
+- Wichtige Temperaturen stehen als Markierungen an den Geräten: Vorlauf Ist/Soll an der Wärmepumpe, Warmwasser Ist/Soll am Speicher, Puffer oben/unten, Sole Vorlauf/Rücklauf an der Erdsonde. Leitungen und Pegelstreifen färben sich nach der Temperatur, Punkte zeigen den Umlauf, solange die Wärmepumpe ab 100 W Strom aufnimmt.
+- Außentemperatur und Heizkurve stehen links, Leistung und Effizienz rechts; die sechs Energiezähler (Strom, Umweltenergie, Wärme je Heizen und Warmwasser) in einer Karte. Verläufe im Detaildialog für Leistung und alle Temperaturen.
+- Neuer Datendienst `heatpump` mit eigener Zuordnung (`/config/heatpump.json`, beim Update automatisch angelegt) und den Einheiten COP und Kurve.
+- **Zahlen-Helfer als Quelle:** Neben `sensor.*` sind auch `input_number.*` zuordenbar, etwa als Platzhalter für einen ausgefallenen Sensor (Zuordnung, Verlauf, Suche im Editor).
+
 ## 0.6.2
 
 - Host: Anfragebegrenzung (1500 Anfragen pro Minute und Client-Adresse, `/health` ausgenommen) als zusätzlicher Schutz; normale Nutzung ist nicht betroffen.

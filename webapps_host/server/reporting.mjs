@@ -1,8 +1,10 @@
+import { ENTITY_ID } from './sensors.mjs';
+
 /** Fixed server-generated metadata template. Read live State attributes rather
  * than the cached JSON fragment used by get_states/state_changed. now() keeps
  * the HA subscription updating each minute even if values never change. */
 export function reportingTemplate(entityIds) {
-  if (!entityIds.every(id => /^sensor\.[a-z0-9_]+$/.test(id))) throw new Error('Ungültige Meldezeit-Quelle');
+  if (!entityIds.every(id => ENTITY_ID.test(id))) throw new Error('Ungültige Meldezeit-Quelle');
   return `{% set ns = namespace(reports=[]) %}
 {% for id in ${JSON.stringify([...new Set(entityIds)])} %}
 {% set s = states[id] %}{% if s is defined and s is not none %}

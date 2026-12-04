@@ -1,5 +1,5 @@
 import WebSocket from 'ws';
-import { UNITS } from './sensors.mjs';
+import { UNITS, ENTITY_ID } from './sensors.mjs';
 
 const NUMBER = /^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/;
 
@@ -76,7 +76,7 @@ export function createHistoryReader({ url, token, ttlMs = 300_000, timeoutMs = 2
   }
 
   return async function read(entityId, unit, { hours = 24, bucketMinutes = 15 } = {}) {
-    if (!/^sensor\.[a-z0-9_]+$/.test(entityId)) return [];
+    if (!ENTITY_ID.test(entityId)) return [];
     const key = `${entityId}|${unit}|${hours}`;
     const hit = cache.get(key);
     if (hit && hit.until > now()) return hit.value;

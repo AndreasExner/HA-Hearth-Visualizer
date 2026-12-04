@@ -12,7 +12,11 @@ export const UNITS = {
   lx: { lx: 1 },
   'W/m²': { 'W/m²': 1 },
   UV: { '': 1, UV: 1, 'UV index': 1, UVI: 1 },
+  COP: { '': 1, COP: 1 },
+  Kurve: { '': 1 },
 };
+/** Read-only numeric sources: sensors and number helpers (e.g. a placeholder for an offline sensor). */
+export const ENTITY_ID = /^(?:sensor|input_number)\.[a-z0-9_]+$/;
 const RANGES = { '%': [0, 100], '°': [0, 360] };
 /** Several sensors are summed, which only makes sense for power and energy. */
 export const SUMMABLE = new Set(['W', 'kWh']);
@@ -26,7 +30,7 @@ export function validateMetrics(mapping, dataset) {
   for (const [key, value] of Object.entries(mapping.metrics)) {
     const spec = dataset.metrics[key];
     if (!spec) throw new Error(`Unbekannter Messwert: ${key}`);
-    if (value?.unit !== spec.unit || !UNITS[value.unit] || !Array.isArray(value.entityIds) || value.entityIds.some(id => !/^sensor\.[a-z0-9_]+$/.test(id))) throw new Error(`Ungültiger Messwert: ${key}`);
+    if (value?.unit !== spec.unit || !UNITS[value.unit] || !Array.isArray(value.entityIds) || value.entityIds.some(id => !ENTITY_ID.test(id))) throw new Error(`Ungültiger Messwert: ${key}`);
     if (!value.entityIds.length && spec.required) throw new Error(`Pflichtzuordnung fehlt: ${key}`);
     if (value.entityIds.length > maxEntities(spec.unit)) throw new Error(`Nur ${maxEntities(spec.unit)} Sensor erlaubt: ${key}`);
     if (value.staleAfterSeconds !== undefined && (!Number.isFinite(value.staleAfterSeconds) || value.staleAfterSeconds < 30 || value.staleAfterSeconds > 604_800)) throw new Error('Ungültige Aktualitätsgrenze');

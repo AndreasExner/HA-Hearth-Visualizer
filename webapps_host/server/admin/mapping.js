@@ -4,7 +4,7 @@ const messages = {
   403: 'Nur Home-Assistant-Administratoren dürfen die Verwaltung nutzen.',
   503: 'Die Administratorprüfung ist gerade nicht möglich. App-Protokoll prüfen.',
 };
-const ENTITY = /^sensor\.[a-z0-9_]+$/;
+const ENTITY = /^(?:sensor|input_number)\.[a-z0-9_]+$/;
 let data = null, currentId = null, draft = {}, settings = {}, dirty = false;
 
 function say(text, error = false) {
@@ -105,7 +105,7 @@ function adder(metric) {
     if (event.key !== 'Enter') return;
     event.preventDefault();
     const id = input.value.trim();
-    if (!ENTITY.test(id)) return say('Eine Sensor-ID hat die Form sensor.name.', true);
+    if (!ENTITY.test(id)) return say('Eine Sensor-ID hat die Form sensor.name oder input_number.name.', true);
     add(metric, { entityId: id, name: '', unit: '', state: '', found: null, compatible: null });
   });
   document.addEventListener('click', event => { if (!box.contains(event.target)) hide(); });
@@ -119,7 +119,7 @@ function renderMetrics() {
     const section = document.createElement('section');
     const heading = document.createElement('h2');
     heading.append(metric.label);
-    const unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = metric.unit === 'UV' ? 'Index' : metric.unit; heading.append(unit);
+    const unit = document.createElement('span'); unit.className = 'unit'; unit.textContent = metric.unit === 'UV' ? 'Index' : metric.unit === 'COP' ? 'COP' : metric.unit === 'Kurve' ? 'Kennzahl' : metric.unit; heading.append(unit);
     if (metric.required) { const required = document.createElement('span'); required.className = 'req'; required.textContent = 'Pflicht'; heading.append(required); }
     const chips = document.createElement('div'); chips.className = 'chips';
     const entities = draft[metric.key].entities;
