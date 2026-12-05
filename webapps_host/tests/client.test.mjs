@@ -113,3 +113,18 @@ test('house plan matches the data service, drawings are complete and contain no 
   assert.equal(iso.hull([{ x: 0, y: 0 }, { x: 4, y: 0 }, { x: 4, y: 4 }, { x: 0, y: 4 }, { x: 2, y: 2 }]).length, 4);
   assert.ok(iso.iso(1, 0).x > 0 && iso.iso(0, 1).x < 0 && iso.iso(0, 0, 1).y < iso.iso(0, 0).y);
 });
+
+test('house 3D model: every room floor in the GLB is known, every room of the data service has a floor', async () => {
+  const { MODEL_ROOMS } = await moduleFromSource(new URL('../visuals/house/client/model.ts', import.meta.url));
+  const { ROOMS } = await import('../server/datasets/house.mjs');
+  const bytes = await readFile(new URL('../visuals/house/client/assets/house.glb', import.meta.url));
+  assert.equal(bytes.readUInt32LE(0), 0x46546c67); // "glTF"
+  const json = JSON.parse(bytes.subarray(20, 20 + bytes.readUInt32LE(12)).toString('utf8'));
+  const floors = json.nodes.filter(node => node.name?.startsWith('Room_')).map(node => node.extras?.roomId);
+  assert.ok(floors.length > 0);
+  for (const id of floors) assert.ok(id in MODEL_ROOMS, `Unbekannter Raum im Modell: ${id}`);
+  for (const id of Object.keys(MODEL_ROOMS)) assert.ok(floors.includes(id), `Raum fehlt im Modell: ${id}`);
+  const modelled = Object.values(MODEL_ROOMS).filter(entry => entry.room).map(entry => entry.room).sort();
+  assert.deepEqual(modelled, ROOMS.map(room => room.id).sort());
+  for (const entry of Object.values(MODEL_ROOMS)) if (entry.room) assert.equal(entry.floor, ROOMS.find(room => room.id === entry.room).floor);
+});

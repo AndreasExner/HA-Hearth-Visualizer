@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.9.0
+
+- **Haus-Ansicht jetzt als 3D-Modell:** Das Visual `house` zeigt das Architektenmodell (GLB) statt der schematischen Zeichnung, von Südost gesehen. Die Kamera fährt beim Wechsel zwischen Haus, EG und DG weich um.
+  - Startseite: Dach geschlossen oder per Schalter „Dach durchsichtig“, damit beide Etagen sichtbar sind. Erdgeschoss und Dachgeschoss sind direkt am Haus anklickbar; Hinweise erscheinen als Schilder am Haus.
+  - Etagenansichten: Das Haus wird oberhalb der Raumböden aufgeschnitten, die Raumwerte schweben als kompakte Schilder über den Räumen. Antippen eines Raums öffnet wie bisher den Dialog mit Verlauf und Messquellen.
+  - Ohne WebGL oder bei einem Ladefehler bleibt die bisherige Zeichnung als Rückfall sichtbar.
+  - Das Modell wird erst nachgeladen (eigener Chunk, 110 kB Modell), die Seite startet sofort mit der Zeichnung.
+
 ## 0.8.0
 
 - **Neues Visual „Haus“** (`/apps/house/`): schematisches isometrisches Haus nach den Bauplan-Zeichnungen, von Südost gesehen (SVG, kein WebGL).

@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "heatpump",
+  "name": "Wärmepumpe",
+  "dataSource": "heatpump",
+  "version": "0.9.0-8f5922c64d28",
+  "entry": "index.html",
+  "apiVersion": 1
+}

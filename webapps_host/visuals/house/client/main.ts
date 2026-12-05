@@ -12,6 +12,8 @@ import { hints, roomState } from './rules';
 import type { RoomState } from './rules';
 import { esc, floorDrawing, houseAnchor, houseDrawing, hintMarkup } from './drawing';
 import type { LabelLine, SpaceView } from './drawing';
+import { MODEL_ROOMS } from './model';
+import type { HouseScene } from './scene';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('Dashboard mount not found');
@@ -46,7 +48,10 @@ app.innerHTML = `
       <div class="app-switcher"><button class="icon-button" id="apps-button" type="button" aria-label="Lokale Apps anzeigen" aria-expanded="false" aria-controls="apps-menu">${icon('layers')}</button><div class="apps-menu" id="apps-menu" hidden><p>Lokale Apps</p><div id="apps-list">Wird geladen.</div></div></div>
     </header>
     <section class="stage" id="stage" aria-label="Haus mit Raumwerten">
+      <div class="scene-host" id="scene-host"></div>
       <svg id="stage-svg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet" role="group"></svg>
+      <div class="overlay" id="overlay"></div>
+      <button type="button" class="roof-toggle" id="roof-toggle" aria-pressed="false" hidden>Dach durchsichtig</button>
       <p class="all-clear" id="all-clear" hidden>Keine Auffälligkeiten</p>
       <p class="empty-note" id="empty-note" hidden>Dem Haus-Datendienst sind keine Sensoren zugeordnet.</p>
     </section>
@@ -94,6 +99,12 @@ let selectedRoom: string | null = null;
 let appsLoadedFor: unknown = null;
 let drawnMarkup = '';
 let destroyed = false;
+// The 3D scene loads lazily; until it is ready (or when WebGL is missing) the SVG drawing is shown.
+let scene: HouseScene | null = null;
+let sceneView: View | null = null;
+let points: Record<string, { x: number; y: number }> = {};
+let roofGhost = false;
+let overlayMarkupDrawn = '';
 
 function viewFromUrl(): View {
   const floor = new URLSearchParams(location.search).get('floor');
@@ -146,25 +157,87 @@ function startMarkup(): { markup: string; viewBox: string } {
   const tag = (floor: Floor, text: string): string => `<g class="zone-tag" data-floor="${floor}" transform="translate(${Math.round(house.tags[floor].x)} ${Math.round(house.tags[floor].y)})"><rect x="-56" y="-14" width="112" height="28" rx="14"/><text y="5">${text}</text></g>`;
   const notes: string[] = [];
   const stacked = new Map<string, number>();
+  for (const hint of hintList()) {
+    const space = spaceOfRoom(hint.room);
+    if (!space) continue;
+    const count = stacked.get(hint.room) ?? 0;
+    stacked.set(hint.room, count + 1);
+    const anchor = houseAnchor(space);
+    notes.push(hintMarkup(anchor.x, anchor.y - count * 30, hint.kind, hint.text, space.floor));
+  }
+  return { markup: `${house.markup}${zone('eg', house.zones.eg)}${zone('dg', house.zones.dg)}${tag('eg', 'Erdgeschoss')}${tag('dg', 'Dachgeschoss')}${notes.join('')}`, viewBox: house.viewBox };
+}
+
+function hintList(): { room: string; kind: 'window' | 'temperature' | 'humidity'; text: string }[] {
+  const list: { room: string; kind: 'window' | 'temperature' | 'humidity'; text: string }[] = [];
   for (const hint of hints(ROOM_IDS, metrics())) {
     const space = spaceOfRoom(hint.room);
     if (!space) continue;
     const text = hint.kind === 'window' ? `${space.name} · Fenster offen`
       : hint.kind === 'temperature' ? `${space.name} · ${degrees(hint.value ?? 0)} ${LEVEL_TEXT.temperature[hint.level ?? 'low']}`
       : `${space.name} · ${percent(hint.value ?? 0)} ${LEVEL_TEXT.humidity[hint.level ?? 'low']}`;
-    const count = stacked.get(hint.room) ?? 0;
-    stacked.set(hint.room, count + 1);
-    const anchor = houseAnchor(space);
-    notes.push(hintMarkup(anchor.x, anchor.y - count * 30, hint.kind, text, space.floor));
+    list.push({ room: hint.room, kind: hint.kind, text });
   }
-  return { markup: `${house.markup}${zone('eg', house.zones.eg)}${zone('dg', house.zones.dg)}${tag('eg', 'Erdgeschoss')}${tag('dg', 'Dachgeschoss')}${notes.join('')}`, viewBox: house.viewBox };
+  return list;
+}
+
+function overlayMarkup(): string {
+  if (view === 'start') {
+    const pills = hintList().map((hint) => `<button type="button" class="hint-pill" data-kind="${hint.kind}" data-room="${esc(hint.room)}" data-anchor="${esc(hint.room)}" data-avoid="1">${esc(hint.text)}</button>`);
+    const tags = (['eg', 'dg'] as const).map((floor) => `<button type="button" class="floor-tag" data-floor="${floor}" data-anchor="hotspot:${floor}" data-avoid="1" aria-label="${FLOOR_NAMES[floor]} anzeigen">${FLOOR_NAMES[floor]}</button>`);
+    return tags.join('') + pills.join('');
+  }
+  const chips: string[] = [];
+  for (const [id, entry] of Object.entries(MODEL_ROOMS)) {
+    if (entry.floor !== view) continue;
+    const space = entry.room ? spaceOfRoom(entry.room) : null;
+    const shownView = space ? spaceView(space) : null;
+    if (entry.room && space && shownView) {
+      const lines = shownView.lines.map((line) => `<span class="l l-${line.tone}">${esc(line.text)}</span>`).join('');
+      chips.push(`<button type="button" class="chip" data-state="${shownView.state}" data-room="${esc(entry.room)}" data-anchor="${esc(entry.room)}">${lines}</button>`);
+    } else chips.push(`<span class="chip neutral" data-anchor="neutral:${esc(id)}"><span class="l l-neutral">${esc(entry.label ?? '')}</span></span>`);
+  }
+  return chips.join('');
+}
+
+function positionOverlay(): void {
+  // Floor tags and hint pills must not cover each other: later ones slide down until they find free room.
+  const placed: { x: number; y: number; w: number; h: number }[] = [];
+  for (const item of element('overlay').querySelectorAll<HTMLElement>('[data-anchor]')) {
+    const point = points[item.dataset.anchor ?? ''];
+    if (!point) { item.hidden = true; continue; }
+    item.hidden = false;
+    let y = point.y;
+    if (item.dataset.avoid) {
+      const w = item.offsetWidth, h = item.offsetHeight;
+      for (let guard = 0; guard < 12 && placed.some((box) => Math.abs(box.x - point.x) < (box.w + w) / 2 && Math.abs(box.y - y) < (box.h + h) / 2 + 3); guard += 1) y += h + 3;
+      placed.push({ x: point.x, y, w, h });
+    }
+    item.style.transform = `translate(${Math.round(point.x)}px, ${Math.round(y)}px) translate(-50%, -50%)`;
+  }
+}
+
+function renderScene(active: HouseScene): void {
+  if (sceneView !== view) { active.setView(view, sceneView !== null); sceneView = view; }
+  const states: Record<string, string> = {};
+  for (const room of ROOM_IDS) states[room] = stateOf(roomState(room, metrics()));
+  active.setTints(states);
+  const markup = overlayMarkup();
+  if (markup !== overlayMarkupDrawn) { overlayMarkupDrawn = markup; element('overlay').innerHTML = markup; positionOverlay(); }
 }
 
 function renderStage(): void {
-  const drawing = view === 'start' ? startMarkup() : floorDrawing(view, spaceView);
-  svg.dataset.view = view;
-  svg.setAttribute('viewBox', drawing.viewBox);
-  if (drawing.markup + drawing.viewBox !== drawnMarkup) { drawnMarkup = drawing.markup + drawing.viewBox; svg.innerHTML = drawing.markup; }
+  element('stage').dataset.three = String(scene !== null);
+  if (scene) renderScene(scene);
+  else {
+    const drawing = view === 'start' ? startMarkup() : floorDrawing(view, spaceView);
+    svg.dataset.view = view;
+    svg.setAttribute('viewBox', drawing.viewBox);
+    if (drawing.markup + drawing.viewBox !== drawnMarkup) { drawnMarkup = drawing.markup + drawing.viewBox; svg.innerHTML = drawing.markup; }
+  }
+  const roofToggle = element('roof-toggle');
+  roofToggle.hidden = !scene || view !== 'start';
+  roofToggle.setAttribute('aria-pressed', String(roofGhost));
   const snapshot = live.snapshot;
   element('all-clear').hidden = view !== 'start' || !snapshot || !live.online || hints(ROOM_IDS, metrics()).length > 0;
   element('empty-note').hidden = !snapshot || Object.keys(snapshot.metrics).length > 0;
@@ -332,20 +405,25 @@ const connection = connectLive<Snapshot>({
   onChange: (state) => { live = state; render(); },
 });
 
-function activate(target: Element | null): boolean {
-  const floor = target?.closest<SVGElement>('[data-floor]')?.dataset.floor;
-  if (floor === 'eg' || floor === 'dg') { go(floor); return true; }
-  const room = target?.closest<SVGElement>('[data-room]')?.dataset.room;
-  if (room && ROOM_SPACES.some((space) => space.room === room) && !loginDialog.open) {
-    selectedRoom = room;
-    renderRoom(room);
-    if (!roomDialog.open) roomDialog.showModal();
-    return true;
-  }
-  return false;
+function openRoom(room: string): boolean {
+  if (!ROOM_SPACES.some((space) => space.room === room) || loginDialog.open) return false;
+  selectedRoom = room;
+  renderRoom(room);
+  if (!roomDialog.open) roomDialog.showModal();
+  return true;
 }
 
-svg.addEventListener('click', (event) => { activate(event.target instanceof Element ? event.target : null); }, { signal: lifetime.signal });
+function activate(target: Element | null): boolean {
+  const floor = target?.closest<HTMLElement | SVGElement>('[data-floor]')?.dataset.floor;
+  if (floor === 'eg' || floor === 'dg') { go(floor); return true; }
+  const room = target?.closest<HTMLElement | SVGElement>('[data-room]')?.dataset.room;
+  return !!room && openRoom(room);
+}
+
+const pick = (event: Event): void => { activate(event.target instanceof Element ? event.target : null); };
+svg.addEventListener('click', pick, { signal: lifetime.signal });
+element('overlay').addEventListener('click', pick, { signal: lifetime.signal });
+element('roof-toggle').addEventListener('click', () => { roofGhost = !roofGhost; scene?.setRoofGhost(roofGhost); renderStage(); }, { signal: lifetime.signal });
 svg.addEventListener('keydown', (event) => {
   if (event.key !== 'Enter' && event.key !== ' ') return;
   if (activate(event.target instanceof Element ? event.target : null)) event.preventDefault();
@@ -383,6 +461,29 @@ window.addEventListener('pagehide', () => {
   destroyed = true;
   lifetime.abort();
   window.clearInterval(historyTimer);
+  scene?.dispose();
 }, { once: true });
 
+async function initializeScene(): Promise<void> {
+  try {
+    const { HouseScene: Scene } = await import('./scene');
+    const created = await Scene.create(element('scene-host'), {
+      onState: () => { /* a lost context is restored by the scene itself; the last frame stays visible meanwhile */ },
+      onProject: (next) => { points = next; positionOverlay(); },
+      onPick: (hit) => { if (hit.kind === 'floor') go(hit.floor); else openRoom(hit.room); },
+      onHover: (over) => { element('scene-host').style.cursor = over ? 'pointer' : ''; },
+    });
+    if (destroyed) { created.dispose(); return; }
+    scene = created;
+    sceneView = null;
+    created.setRoofGhost(roofGhost);
+    render();
+  } catch (error) {
+    // No WebGL or a broken model: the drawing stays.
+    console.warn('3D view unavailable, using the drawing.', error);
+    scene = null;
+  }
+}
+
 render();
+void initializeScene();
